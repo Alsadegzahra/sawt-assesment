@@ -1,0 +1,73 @@
+"""Chat with the Hybrid agent in the terminal (text only).
+
+    uv run python -m agent.cli            # with the tool-call log
+    uv run python -m agent.cli --quiet    # replies only
+
+Commands: /state (full state as JSON), /reset (new call), /quit
+"""
+import argparse
+import json
+import os
+from dataclasses import asdict
+from datetime import datetime
+from pathlib import Path
+
+from openai import OpenAI
+
+from agent.config import Settings, load_settings
+from agent.hybrid import HybridAgent
+from agent.log import CallLog
+from restaurant.menu import load_menu
+from restaurant.tools import Tools
+from restaurant.zones import load_zones
+
+LOG_DIR = Path(__file__).resolve().parent.parent / "logs"
+GREETING = "هلا والله، حياك الله! وش تحب تطلب اليوم؟"
+
+
+def new_call(menu, zd, client, settings: Settings, quiet: bool) -> HybridAgent:
+    path = LOG_DIR / f"{datetime.now():%Y%m%d-%H%M%S}.jsonl"
+    agent = HybridAgent(Tools(menu, zd), client, settings.llm_model, CallLog(path, quiet),
+                        settings.llm_reasoning_effort)
+    print(f"\n--- new call · model {settings.llm_model} (reasoning {settings.llm_reasoning_effort})"
+          f" · log {path.relative_to(LOG_DIR.parent)} ---")
+    print(f"المطعم: {GREETING}")
+    return agent
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Text chat with the restaurant agent")
+    parser.add_argument("--quiet", action="store_true", help="hide the tool-call log")
+    quiet = parser.parse_args().quiet
+
+    settings = load_settings()
+    if not os.getenv("OPENAI_API_KEY"):
+        raise SystemExit("OPENAI_API_KEY is missing: copy .env.example to .env and fill it in.")
+    client = OpenAI(timeout=settings.llm_timeout_s, max_retries=settings.llm_max_retries)
+    menu, zd = load_menu(), load_zones()
+
+    agent = new_call(menu, zd, client, settings, quiet)
+    while True:
+        try:
+            text = input("أنت: ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            break
+        if not text:
+            continue
+        if text == "/quit":
+            break
+        if text == "/state":
+            print(json.dumps(asdict(agent.tools.state), ensure_ascii=False, indent=2))
+            continue
+        if text == "/reset":
+            agent.log.end(agent.tools.state)
+            agent = new_call(menu, zd, client, settings, quiet)
+            continue
+        print(f"المطعم: {agent.turn(text)}")
+
+    agent.log.end(agent.tools.state)
+
+
+if __name__ == "__main__":
+    main()

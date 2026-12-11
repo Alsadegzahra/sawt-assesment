@@ -1,0 +1,132 @@
+"""Hybrid agent: the LLM understands and talks; code owns the state and the next step.
+
+Uses the OpenAI Responses API: reasoning models such as gpt-6.2-sol only allow
+function tools together with reasoning there (chat completions refuses it).
+
+One caller turn:
+  1. add the caller's words
+  2. call the model with: rules + fresh CURRENT STATE (as `instructions`) +
+     trimmed history + this turn (as `input`)
+  3. if it asks for tools: run them, add the results, go back to 2
+  4. if it answers with text: that is the reply
+At most MAX_MODEL_CALLS model calls per turn. Any failure ends in SAFE_REPLY and
+leaves the state as the successful tool calls left it.
+"""
+import json
+import re
+
+import openai
+
+from agent.log import CallLog
+from agent.prompt import system_text
+from agent.tool_specs import build_tool_specs
+from restaurant.tools import Tools
+
+SAFE_REPLY = "المعذرة، ما وصلني كلامك زين. ممكن تعيد؟"
+MAX_MODEL_CALLS = 6
+HISTORY_TURNS = 8  # earlier turns kept as caller words + final reply only
+
+
+class HybridAgent:
+    def __init__(self, tools: Tools, client, model: str, log: CallLog,
+                 reasoning_effort: str = "low"):
+        self.tools = tools
+        self.client = client  # openai.OpenAI, or a fake in tests
+        self.model = model
+        self.reasoning_effort = reasoning_effort
+        self.log = log
+        self.specs = build_tool_specs()
+        self.tool_names = {spec["name"] for spec in self.specs}
+        self.history: list[list[dict]] = []  # one list of input items per finished turn
+
+    def turn(self, user_text: str) -> str:
+        self.log.user(user_text)
+        current = [{"role": "user", "content": user_text}]
+        reply = SAFE_REPLY
+
+        for _ in range(MAX_MODEL_CALLS):
+            try:
+                response = self._call_model(current)
+            except openai.APIError as e:  # timeouts, connection, rate limit, bad request, ...
+                self.log.error(f"LLM call failed after retries: {type(e).__name__}: {_redact(str(e))}")
+                break
+
+            tool_calls = [item for item in response.output if item.type == "function_call"]
+            if tool_calls:
+                for item in response.output:
+                    if item.type == "reasoning":  # pass the model's reasoning back to itself
+                        current.append(item.model_dump(exclude_none=True))
+                for call in tool_calls:
+                    current.append({"type": "function_call", "call_id": call.call_id,
+                                    "name": call.name, "arguments": call.arguments})
+                    result = self._run_tool(call.name, call.arguments)
+                    current.append({"type": "function_call_output", "call_id": call.call_id,
+                                    "output": json.dumps(result, ensure_ascii=False)})
+                continue  # let the model see the results (and the new state)
+
+            if response.output_text and response.output_text.strip():
+                reply = response.output_text.strip()
+            else:
+                self.log.error("model returned no text and no tool calls")
+            break
+        else:
+            self.log.error(f"stopped after {MAX_MODEL_CALLS} model calls in one turn")
+
+        current.append({"role": "assistant", "content": reply})
+        self.history.append(current)
+        self.log.agent(reply, self.tools.state)
+        return reply
+
+    def input_for_model(self, current: list[dict]) -> list[dict]:
+        """Last turns as plain text + this turn in full.
+
+        Earlier turns lose their tool calls and results: the state block already holds
+        every fact, and dropping whole turns can never split a tool call from its result.
+        """
+        items = []
+        for turn in self.history[-HISTORY_TURNS:]:
+            items.append(turn[0])   # caller's words
+            items.append(turn[-1])  # agent's final reply
+        return items + current
+
+    def _call_model(self, current: list[dict]):
+        return self.client.responses.create(
+            model=self.model,
+            instructions=system_text(self.tools),  # rules + CURRENT STATE, rebuilt every call
+            input=self.input_for_model(current),
+            tools=self.specs,
+            reasoning={"effort": self.reasoning_effort},
+            # Don't keep conversations on OpenAI's side; carry the reasoning ourselves instead.
+            store=False,
+            include=["reasoning.encrypted_content"],
+        )
+
+    def _run_tool(self, name: str, raw_arguments: str) -> dict:
+        """Run one tool call safely. Returns what the model sees (no summary: the state block has it)."""
+        args: dict = {}
+        if name not in self.tool_names:  # also blocks private methods like _changed
+            result = {"ok": False, "error": f"there is no tool called {name!r}"}
+        else:
+            try:
+                args = json.loads(raw_arguments or "{}")
+            except json.JSONDecodeError:
+                args = {"_raw": raw_arguments}
+                result = {"ok": False, "error": "arguments were not valid JSON; send them again"}
+            else:
+                if not isinstance(args, dict):
+                    result = {"ok": False, "error": "arguments must be a JSON object"}
+                else:
+                    try:
+                        result = getattr(self.tools, name)(**args)
+                    except TypeError as e:  # unknown or missing parameter names
+                        result = {"ok": False, "error": f"wrong arguments: {e}"}
+                    except Exception as e:  # a bug in a tool must not end the call
+                        result = {"ok": False, "error": f"tool failed: {type(e).__name__}: {e}"}
+
+        self.log.tool(name, args, result)
+        return {key: result[key] for key in ("ok", "error", "data", "next_needed") if key in result}
+
+
+def _redact(text: str) -> str:
+    """Hide anything that looks like an API key before it reaches the log."""
+    return re.sub(r"sk-[A-Za-z0-9_\-*]+", "sk-***", text)

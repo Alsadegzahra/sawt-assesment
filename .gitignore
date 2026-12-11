@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Agent tool-call logs (evidence for testing; may contain caller text)
+logs/
