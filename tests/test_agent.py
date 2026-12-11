@@ -10,7 +10,10 @@ import httpx2  # the HTTP library used by this openai SDK version
 import openai
 import pytest
 
-from agent.hybrid import HISTORY_TURNS, MAX_MODEL_CALLS, SAFE_REPLY, HybridAgent, claims_transfer
+from agent.hybrid import (
+    HISTORY_TURNS, MAX_MODEL_CALLS, SAFE_REPLY, HybridAgent, claims_change,
+    claims_transfer,
+)
 from agent.log import CallLog
 from agent.prompt import render_state_block
 from agent.tool_specs import build_tool_specs, public_tool_names
@@ -292,3 +295,68 @@ def test_guard_ignores_an_offer(make_agent):
     agent = make_agent([text("ما عندي معلومة عن المكسرات. تبي أحوّلك لأحد الزملاء؟")])
     agent.turn("فيه مكسرات؟")
     assert agent.tools.state.handoff_requested is False
+
+
+# --- change-claim guard -----------------------------------------------------------------------
+
+@pytest.mark.parametrize("reply, claims", [
+    ("أبشر، أعدّل التوصيل لحي الصحافة.", True),  # the case from the eval run
+    ("غيّرت لك الطلب لاستلام", True),
+    ("شلت الشاورما", True),
+    ("أضفت لك حمص", True),
+    ("حوّلت الطلب لاستلام من فرع العليا", True),
+    ("تبي أغير العنوان؟", False),  # offer
+    ("تبي أشيل الشاورما؟", False),  # question
+    ("أبشر، بحولك لأحد الزملاء", False),  # transfer, not an order change
+    ("سجلت شكواك برقم C12345", False),  # complaint: not an order change
+    ("تم تأكيد طلبك، رقمه ١٢٣٤٥٦", False),
+    ("فرع العليا مقفل الحين", False),
+])
+def test_claims_change(reply, claims):
+    assert claims_change(reply) is claims
+
+
+def guard_events(tmp_path):
+    return [json.loads(line) for line in (tmp_path / "call.jsonl").read_text(encoding="utf-8").splitlines()
+            if json.loads(line)["type"] == "guard"]
+
+
+def test_change_claim_without_tool_is_retried(make_agent, tmp_path):
+    agent = make_agent([
+        text("أبشر، أعدّل التوصيل لحي الصحافة."),  # claims a change, no tool call
+        calls(("set_service_type", {"service_type": "delivery"}),
+              ("set_delivery_location", {"area": "الصحافة"})),
+        text("عدّلت التوصيل لحي الصحافة، الرسوم ١٢ ريال."),
+    ])
+    reply = agent.turn("أنا في حي الصحافة")
+    assert reply == "عدّلت التوصيل لحي الصحافة، الرسوم ١٢ ريال."
+    assert agent.tools.state.delivery_location.area_id == "sahafa"
+    # The retry saw its own draft and the correction.
+    retry = agent.client.requests[1]["input"]
+    assert retry[-2] == {"role": "assistant", "content": "أبشر، أعدّل التوصيل لحي الصحافة."}
+    assert retry[-1]["role"] == "developer" and "Correction from code" in retry[-1]["content"]
+    events = guard_events(tmp_path)
+    assert len(events) == 1 and "retrying once" in events[0]["message"]
+
+
+def test_change_claim_with_tool_is_not_retried(make_agent, tmp_path):
+    agent = make_agent([calls(("set_service_type", {"service_type": "pickup"})),
+                        text("غيّرت لك الطلب لاستلام. أي فرع؟")])
+    agent.turn("خلها استلام")
+    assert len(agent.client.requests) == 2  # no extra model call
+    assert guard_events(tmp_path) == []
+
+
+def test_change_claim_retried_only_once(make_agent, tmp_path):
+    agent = make_agent([text("شلت الشاورما."), text("شلت الشاورما خلاص.")])
+    reply = agent.turn("شيل الشاورما")
+    assert reply == "شلت الشاورما خلاص."  # returned as is after one retry
+    assert len(agent.client.requests) == 2
+    messages = [e["message"] for e in guard_events(tmp_path)]
+    assert len(messages) == 2 and "returned as is" in messages[1]
+
+
+def test_offer_is_not_a_change_claim(make_agent):
+    agent = make_agent([text("تبي أغير العنوان؟")])
+    agent.turn("العنوان غلط")
+    assert len(agent.client.requests) == 1

@@ -11,6 +11,13 @@ One caller turn:
   4. if it answers with text: that is the reply
 At most MAX_MODEL_CALLS model calls per turn. Any failure ends in SAFE_REPLY and
 leaves the state as the successful tool calls left it.
+
+Two guards check the reply before it is returned (so before TTS would speak it):
+  - change claim: the reply says the order was changed but the version did not move
+    this turn -> retry the model once with a correction
+  - transfer claim: the reply says "بحولك" but no handoff is recorded -> call
+    request_human from code (a human is never refused)
+Both are logged as `guard` events.
 """
 import json
 import re
@@ -43,14 +50,32 @@ class HybridAgent:
     def turn(self, user_text: str) -> str:
         self.log.user(user_text)
         current = [{"role": "user", "content": user_text}]
-        reply = SAFE_REPLY
+        version_before = self.tools.state.version
 
+        reply = self._respond(current)
+        if claims_change(reply) and self.tools.state.version == version_before:
+            self.log.guard(f"reply claimed an order change but the version did not move "
+                           f"(still {version_before}); retrying once")
+            current.append({"role": "assistant", "content": reply})
+            current.append({"role": "developer", "content": CHANGE_CORRECTION})
+            reply = self._respond(current)
+            if claims_change(reply) and self.tools.state.version == version_before:
+                self.log.guard("retry still claims a change without a tool; returned as is")
+        self._guard_transfer_claim(reply, user_text)
+
+        current.append({"role": "assistant", "content": reply})
+        self.history.append(current)
+        self.log.agent(reply, self.tools.state)
+        return reply
+
+    def _respond(self, current: list[dict]) -> str:
+        """Model calls and tool runs until the model answers with text (adds to `current`)."""
         for _ in range(MAX_MODEL_CALLS):
             try:
                 response = self._call_model(current)
             except openai.APIError as e:  # timeouts, connection, rate limit, bad request, ...
                 self.log.error(f"LLM call failed after retries: {type(e).__name__}: {_redact(str(e))}")
-                break
+                return SAFE_REPLY
 
             tool_calls = [item for item in response.output if item.type == "function_call"]
             if tool_calls:
@@ -66,22 +91,17 @@ class HybridAgent:
                 continue  # let the model see the results (and the new state)
 
             if response.output_text and response.output_text.strip():
-                reply = response.output_text.strip()
-            else:
-                self.log.error("model returned no text and no tool calls")
-            break
-        else:
-            self.log.error(f"stopped after {MAX_MODEL_CALLS} model calls in one turn")
-
-        self._guard_transfer_claim(reply, user_text)
-        current.append({"role": "assistant", "content": reply})
-        self.history.append(current)
-        self.log.agent(reply, self.tools.state)
-        return reply
+                return response.output_text.strip()
+            self.log.error("model returned no text and no tool calls")
+            return SAFE_REPLY
+        self.log.error(f"stopped after {MAX_MODEL_CALLS} model calls in one turn")
+        return SAFE_REPLY
 
     def _guard_transfer_claim(self, reply: str, user_text: str) -> None:
         """If the reply tells the caller they are being transferred but no handoff is recorded,
-        make it true: call request_human from code (a human is never refused) and log it."""
+        call request_human from code and log it. This runs before the reply is returned, so
+        the caller hasn't heard it yet; calling the tool (instead of retrying) is fine because
+        a human is never refused."""
         if self.tools.state.handoff_requested or not claims_transfer(reply):
             return
         args = {"reason": f"auto (code guard): agent said it was transferring; caller said: {user_text}"}
@@ -150,3 +170,25 @@ TRANSFER_CLAIM = re.compile(r"بحولك|بنحولك|راح احولك|رح ا�
 
 def claims_transfer(reply: str) -> bool:
     return bool(TRANSFER_CLAIM.search(normalize(reply)))
+
+
+CHANGE_CORRECTION = (
+    "Correction from code: your reply says the order was changed, but no tool changed it in "
+    "this turn (the version did not move). If the caller asked for a change, call the right "
+    "tool now and then reply. Otherwise reply again without claiming a change."
+)
+
+# Words that CLAIM a change to the order (normalised: no shadda, أ/إ -> ا).
+# "حولت" is not followed by "ك" (that is "حولتك", a transfer, handled by its own guard).
+CHANGE_CLAIM = re.compile(r"اعدل|عدلت|غيرت|اغير|شلت|اشيل|ضفت|اضفت|زدت|نقصت|حذفت|بدلت|حولت(?!ك)")
+# A claim word right after these is an offer or a question ("تبي اغير العنوان؟"), not a claim.
+OFFER_BEFORE = ("تبي ", "تبغى ", "تبغي ", "ودك ", "تحب ", "اقدر ", "ابي ", "لو ")
+
+
+def claims_change(reply: str) -> bool:
+    text = normalize(reply)
+    for match in CHANGE_CLAIM.finditer(text):
+        before = text[max(0, match.start() - 6):match.start()]
+        if not any(before.endswith(word) for word in OFFER_BEFORE):
+            return True
+    return False

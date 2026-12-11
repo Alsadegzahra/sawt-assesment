@@ -57,6 +57,7 @@ Same LLM (OpenAI) in both; compare voice layers only. Include national address c
 - Fri 11 Dec, Hybrid spike (log `logs/20261211-155716-scenario.jsonl`, turn 4): after "تبي شي ثاني؟" the caller said "لا، خلها استلام من فرع العليا". The model read "لا" as "nothing else" and called `finish_ordering`. Harmless (a new dish resets it; the read-back still happens), but wrong. Fix: prompt rule now says `finish_ordering` only on a clear end ("بس كذا", "لا شكرًا", "خلاص"), not on a "لا" that starts a correction. Re-check in the scripted conversations.
 
 - Fri 11 Dec, first eval run (`evals/results/20261211-161051.md`, 7/9): (1) after a change following the read-back, the agent asked "anything else?" instead of reading back (NEXT NEEDED said read back); (2) the agent said "بحولك" without calling request_human. Fixes: prompt (NEXT NEEDED wins; "anything else?" only after a new dish; request_human before saying it) + a code guard for (2).
+- Fri 11 Dec, after those fixes (`evals/results/20261211-173931.md`, 26/27 over 3 runs; guard fired 0 times): location_change run 2: caller corrected the address, the agent said "أعدّل التوصيل لحي الصحافة" without calling set_delivery_location (so it missed that the shawarma isn't at Malqa). Fixed next turn by luck. Fixes: prompt (call the tool in the same turn as an address/branch/service change; never claim a change a tool didn't make) + a change-claim guard (version didn't move -> retry once with a correction).
 
 ## My notes
 
