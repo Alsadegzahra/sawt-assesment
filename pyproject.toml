@@ -1,0 +1,13 @@
+[project]
+name = "sawt-restaurant-agent"
+version = "0.1.0"
+description = "Arabic restaurant voice agent (Sawt challenge)"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
