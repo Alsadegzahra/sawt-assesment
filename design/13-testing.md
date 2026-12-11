@@ -21,6 +21,14 @@ Plus: info-only call, out-of-zone address, closed branch (mock clock), cancel mi
 
 Pass = final state matches expected AND no invented prices AND confirm only after read-back.
 
+Built (Fri 11 Dec): `evals/` (separate from the free `tests/`, because it calls the real API).
+- Run: `uv run python -m evals.run` (all), `--repeat 3` (each 3 times), or scenario names.
+- 9 scenarios in `evals/scenarios.py`: the 5 above plus info-only, out-of-zone, closed branch (mock clock 03:00), cancel mid-call.
+- Checks look at facts: final state, state after each turn, tool calls per turn, outbox. Wording only for a few words (e.g. no refund promise, "closed").
+- Common checks for every scenario: no LLM/API errors; every "N ريال" said appears in a tool result; "sent on WhatsApp" only after a successful send; confirm only after a read-back.
+- Output: `evals/results/<timestamp>.md` (table with pass counts, failed checks, guard events, turns, s/turn; plus transcripts) and `.json`. Tool logs in `logs/eval-<timestamp>/`.
+- Limits: the price check only sees "N ريال"; word-list checks can miss other phrasings; the model varies, so run with `--repeat`.
+
 ## 3. Saudi Arabic cases
 - Spelling: الصحافة/الصحافه, ة/ه, with/without ال
 - Digits: ٢ vs 2, "ثنتين" vs "اثنين"
@@ -47,6 +55,8 @@ Same LLM (OpenAI) in both; compare voice layers only. Include national address c
 
 ## Known findings
 - Fri 11 Dec, Hybrid spike (log `logs/20261211-155716-scenario.jsonl`, turn 4): after "تبي شي ثاني؟" the caller said "لا، خلها استلام من فرع العليا". The model read "لا" as "nothing else" and called `finish_ordering`. Harmless (a new dish resets it; the read-back still happens), but wrong. Fix: prompt rule now says `finish_ordering` only on a clear end ("بس كذا", "لا شكرًا", "خلاص"), not on a "لا" that starts a correction. Re-check in the scripted conversations.
+
+- Fri 11 Dec, first eval run (`evals/results/20261211-161051.md`, 7/9): (1) after a change following the read-back, the agent asked "anything else?" instead of reading back (NEXT NEEDED said read back); (2) the agent said "بحولك" without calling request_human. Fixes: prompt (NEXT NEEDED wins; "anything else?" only after a new dish; request_human before saying it) + a code guard for (2).
 
 ## My notes
 

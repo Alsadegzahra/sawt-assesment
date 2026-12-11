@@ -20,6 +20,7 @@ import openai
 from agent.log import CallLog
 from agent.prompt import system_text
 from agent.tool_specs import build_tool_specs
+from restaurant.normalize import normalize
 from restaurant.tools import Tools
 
 SAFE_REPLY = "المعذرة، ما وصلني كلامك زين. ممكن تعيد؟"
@@ -72,10 +73,20 @@ class HybridAgent:
         else:
             self.log.error(f"stopped after {MAX_MODEL_CALLS} model calls in one turn")
 
+        self._guard_transfer_claim(reply, user_text)
         current.append({"role": "assistant", "content": reply})
         self.history.append(current)
         self.log.agent(reply, self.tools.state)
         return reply
+
+    def _guard_transfer_claim(self, reply: str, user_text: str) -> None:
+        """If the reply tells the caller they are being transferred but no handoff is recorded,
+        make it true: call request_human from code (a human is never refused) and log it."""
+        if self.tools.state.handoff_requested or not claims_transfer(reply):
+            return
+        args = {"reason": f"auto (code guard): agent said it was transferring; caller said: {user_text}"}
+        self.log.guard("reply claimed a transfer without request_human; called it from code")
+        self.log.tool("request_human", args, self.tools.request_human(**args))
 
     def input_for_model(self, current: list[dict]) -> list[dict]:
         """Last turns as plain text + this turn in full.
@@ -130,3 +141,12 @@ class HybridAgent:
 def _redact(text: str) -> str:
     """Hide anything that looks like an API key before it reaches the log."""
     return re.sub(r"sk-[A-Za-z0-9_\-*]+", "sk-***", text)
+
+
+# Phrases that TELL the caller a transfer is happening (normalised: no shadda, أ -> ا).
+# Offers such as "تبي احولك؟" are questions, not claims, so they are not listed.
+TRANSFER_CLAIM = re.compile(r"بحولك|بنحولك|راح احولك|رح احولك|حولتك|جاري تحويلك|سيتم تحويلك|ساحولك")
+
+
+def claims_transfer(reply: str) -> bool:
+    return bool(TRANSFER_CLAIM.search(normalize(reply)))

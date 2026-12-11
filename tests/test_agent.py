@@ -10,7 +10,7 @@ import httpx2  # the HTTP library used by this openai SDK version
 import openai
 import pytest
 
-from agent.hybrid import HISTORY_TURNS, MAX_MODEL_CALLS, SAFE_REPLY, HybridAgent
+from agent.hybrid import HISTORY_TURNS, MAX_MODEL_CALLS, SAFE_REPLY, HybridAgent, claims_transfer
 from agent.log import CallLog
 from agent.prompt import render_state_block
 from agent.tool_specs import build_tool_specs, public_tool_names
@@ -252,3 +252,43 @@ def test_log_file_has_tool_calls_and_state(make_agent, tmp_path):
     assert "summary" in tool["result"]  # the file keeps the full result
     assert events[2]["state"]["service_type"] == "pickup"
     assert events[3]["state"]["version"] == 1
+
+
+# --- transfer-claim guard ---------------------------------------------------------------------
+
+@pytest.mark.parametrize("reply, claims", [
+    ("أبشر، بحولك لأحد الزملاء", True),
+    ("أبشر، بحوّلك لأحد الزملاء", True),  # with shadda
+    ("لحظة، راح أحوّلك للموظف", True),
+    ("جاري تحويلك", True),
+    ("تبي أحوّلك لأحد الزملاء؟", False),  # an offer is a question, not a claim
+    ("أضفت لك الشكشوكة", False),
+])
+def test_claims_transfer(reply, claims):
+    assert claims_transfer(reply) is claims
+
+
+def test_guard_calls_request_human_when_model_only_says_it(make_agent, tmp_path):
+    agent = make_agent([text("أبشر، بحولك لأحد الزملاء.")])  # no request_human call
+    agent.turn("أبي أكلم موظف")
+    state = agent.tools.state
+    assert state.handoff_requested
+    assert state.handoff_reason.startswith("auto (code guard)") and "أبي أكلم موظف" in state.handoff_reason
+    events = [json.loads(line) for line in (tmp_path / "call.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [e["type"] for e in events] == ["user", "guard", "tool", "agent"]
+    assert events[2]["name"] == "request_human" and events[2]["result"]["ok"]
+
+
+def test_guard_quiet_when_model_called_the_tool(make_agent, tmp_path):
+    agent = make_agent([calls(("request_human", {"reason": "caller asked"})),
+                        text("أبشر، بحولك لأحد الزملاء.")])
+    agent.turn("أبي أكلم موظف")
+    assert agent.tools.state.handoff_reason == "caller asked"
+    types = [json.loads(line)["type"] for line in (tmp_path / "call.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert "guard" not in types
+
+
+def test_guard_ignores_an_offer(make_agent):
+    agent = make_agent([text("ما عندي معلومة عن المكسرات. تبي أحوّلك لأحد الزملاء؟")])
+    agent.turn("فيه مكسرات؟")
+    assert agent.tools.state.handoff_requested is False

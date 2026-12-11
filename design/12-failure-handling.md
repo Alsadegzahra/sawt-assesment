@@ -10,6 +10,7 @@
 | Same tool call repeated (e.g. confirm twice) | Idempotent: same result, no duplicate order or WhatsApp | Code |
 | AI says something not backed by state (e.g. a price) | Prevented by rule + prices only come from tools; tested in scripted tests | Prompt + tests |
 | WhatsApp mock fails | Order still valid; read details aloud | Code |
+| AI says "بحولك" (transfer) without calling request_human | Code guard calls request_human itself (the caller already heard it; a human is never refused) and logs a `guard` event | Code |
 
 ## Principle
 A failure never changes the order by itself. The state only changes through a successful, validated tool call.

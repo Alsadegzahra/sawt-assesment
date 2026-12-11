@@ -1,7 +1,8 @@
 """Tool-call log: printed in the terminal (for the demo) and saved as JSON lines (as evidence).
 
 One file per call: logs/<timestamp>.jsonl. Each line is one event: user text, tool
-call (with the full result), agent reply (with the state after the turn), error, end.
+call (with the full result), agent reply (with the state after the turn), error,
+guard (code corrected the model), end.
 """
 import json
 from dataclasses import asdict
@@ -10,7 +11,7 @@ from pathlib import Path
 
 from restaurant.state import OrderState
 
-GREY, GREEN, RED, RESET = "\033[90m", "\033[32m", "\033[31m", "\033[0m"
+GREY, GREEN, RED, YELLOW, RESET = "\033[90m", "\033[32m", "\033[31m", "\033[33m", "\033[0m"
 
 
 class CallLog:
@@ -42,6 +43,12 @@ class CallLog:
         self._save({"type": "error", "message": message})
         if not self.quiet:
             print(f"{RED}  ! {message}{RESET}")
+
+    def guard(self, message: str) -> None:
+        """Code corrected something the model did (e.g. claimed a transfer without the tool)."""
+        self._save({"type": "guard", "message": message})
+        if not self.quiet:
+            print(f"{YELLOW}  ⚑ guard: {message}{RESET}")
 
     def end(self, state: OrderState) -> None:
         self._save({"type": "end", "state": asdict(state)})
