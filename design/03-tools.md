@@ -3,12 +3,15 @@
 Rule 1: the AI can only change state through tools.
 Rule 2: every tool validates before acting.
 
-Every tool returns: ok, error, state summary, next_needed.
+Every tool returns: ok, error, data, state summary, next_needed.
+- data: what the tool looked up (search matches, item details, suggested branch); empty for most change tools
+- A failed call changes nothing; a call that repeats the current value is not a change (version stays)
 
 ## Service and location
 - set_service_type(delivery | pickup)
 - set_delivery_location(area | short_code, landmark?, building_note?): must match a zone; sets branch, fee, ETA; rechecks cart
 - set_pickup_branch(branch): must be one of 4; rechecks cart
+- set_customer_name(name): not empty, max 40 characters; needed before confirming a pickup order
 
 ## Menu (keeps the 144 items out of the prompt)
 - search_menu(query): top ~5 matches; handles Saudi spelling, digits, English words; shows availability at current branch

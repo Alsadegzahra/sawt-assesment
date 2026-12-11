@@ -5,10 +5,10 @@ Store facts the caller gives. Calculate everything else fresh, every time. Calcu
 
 ## Fields
 **Call**
-- intent: order / info / complaint
+- intent: unknown / order / info / complaint (starts unknown; becomes order on the first successful change)
 - handoff_requested: yes/no
 - caller_phone (mock caller ID)
-- customer_name (for pickup)
+- customer_name (for pickup; set by set_customer_name, asked before read-back)
 
 **Service**
 - service_type: delivery / pickup / unknown
@@ -19,6 +19,7 @@ Store facts the caller gives. Calculate everything else fresh, every time. Calcu
 
 **Cart lines**
 - line_id, item_id, quantity, options, notes
+- next_line_id: line ids are never reused, so "line 2" always means the same line
 - 🧮 unit price, line total, available_at_branch, missing_required_options
 
 **Confirmation**
