@@ -19,6 +19,9 @@
 - Overlapping zones (pick nearest branch with all items available)
 - Distance-based fees
 
+## TODO
+- [ ] Spoken short codes: map spoken letter names (Arabic/English) to letters and number words to digits. Postponed until we have real STT output to design against. Done so far (`zones.py`): uppercase, spaces/dashes removed, Arabic digits converted, pattern check.
+
 ## 🔸 Open decisions
 - [x] Contact number: use caller ID (mock)
 - [x] Payment: skipped ("pay on delivery"), future work
