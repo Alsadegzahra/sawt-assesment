@@ -280,6 +280,7 @@ def test_guard_calls_request_human_when_model_only_says_it(make_agent, tmp_path)
     events = [json.loads(line) for line in (tmp_path / "call.jsonl").read_text(encoding="utf-8").splitlines()]
     assert [e["type"] for e in events] == ["user", "guard", "tool", "agent"]
     assert events[2]["name"] == "request_human" and events[2]["result"]["ok"]
+    assert events[1]["draft"] == "أبشر، بحولك لأحد الزملاء."
 
 
 def test_guard_quiet_when_model_called_the_tool(make_agent, tmp_path):
@@ -337,6 +338,7 @@ def test_change_claim_without_tool_is_retried(make_agent, tmp_path):
     assert retry[-1]["role"] == "developer" and "Correction from code" in retry[-1]["content"]
     events = guard_events(tmp_path)
     assert len(events) == 1 and "retrying once" in events[0]["message"]
+    assert events[0]["draft"] == "أبشر، أعدّل التوصيل لحي الصحافة."  # the rejected reply is kept
 
 
 def test_change_claim_with_tool_is_not_retried(make_agent, tmp_path):

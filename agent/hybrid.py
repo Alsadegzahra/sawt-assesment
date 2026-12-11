@@ -55,12 +55,13 @@ class HybridAgent:
         reply = self._respond(current)
         if claims_change(reply) and self.tools.state.version == version_before:
             self.log.guard(f"reply claimed an order change but the version did not move "
-                           f"(still {version_before}); retrying once")
+                           f"(still {version_before}); retrying once", draft=reply)
             current.append({"role": "assistant", "content": reply})
             current.append({"role": "developer", "content": CHANGE_CORRECTION})
             reply = self._respond(current)
             if claims_change(reply) and self.tools.state.version == version_before:
-                self.log.guard("retry still claims a change without a tool; returned as is")
+                self.log.guard("retry still claims a change without a tool; returned as is",
+                               draft=reply)
         self._guard_transfer_claim(reply, user_text)
 
         current.append({"role": "assistant", "content": reply})
@@ -105,7 +106,8 @@ class HybridAgent:
         if self.tools.state.handoff_requested or not claims_transfer(reply):
             return
         args = {"reason": f"auto (code guard): agent said it was transferring; caller said: {user_text}"}
-        self.log.guard("reply claimed a transfer without request_human; called it from code")
+        self.log.guard("reply claimed a transfer without request_human; called it from code",
+                       draft=reply)
         self.log.tool("request_human", args, self.tools.request_human(**args))
 
     def input_for_model(self, current: list[dict]) -> list[dict]:

@@ -44,11 +44,14 @@ class CallLog:
         if not self.quiet:
             print(f"{RED}  ! {message}{RESET}")
 
-    def guard(self, message: str) -> None:
-        """Code corrected something the model did (e.g. claimed a transfer without the tool)."""
-        self._save({"type": "guard", "message": message})
+    def guard(self, message: str, draft: str = "") -> None:
+        """Code corrected something the model did (e.g. claimed a transfer without the tool).
+        `draft` is the model's reply that the guard rejected or acted on (kept as evidence)."""
+        self._save({"type": "guard", "message": message, "draft": draft})
         if not self.quiet:
             print(f"{YELLOW}  ⚑ guard: {message}{RESET}")
+            if draft:
+                print(f"{YELLOW}    draft: {draft}{RESET}")
 
     def end(self, state: OrderState) -> None:
         self._save({"type": "end", "state": asdict(state)})
