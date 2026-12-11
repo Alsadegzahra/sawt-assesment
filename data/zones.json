@@ -1,0 +1,71 @@
+{
+  "_note": "Mock data created for the Sawt challenge. The menu CSV has no delivery zones, fees, ETAs or branch details, so these are invented but realistic. National address short codes are fake (format: 4 letters + 4 digits).",
+  "currency": "SAR",
+  "min_delivery_order_sar": 30,
+  "branches": {
+    "ruh_olaya": {
+      "name_ar": "فرع العليا",
+      "name_en": "Olaya branch",
+      "city": "riyadh",
+      "address_ar": "طريق العليا العام، حي العليا، الرياض",
+      "hours": "06:00-01:00",
+      "pickup_prep_min": 15
+    },
+    "ruh_narjis": {
+      "name_ar": "فرع النرجس",
+      "name_en": "Narjis branch",
+      "city": "riyadh",
+      "address_ar": "طريق أنس بن مالك، حي النرجس، الرياض",
+      "hours": "06:00-01:00",
+      "pickup_prep_min": 15
+    },
+    "ruh_malqa": {
+      "name_ar": "فرع الملقا",
+      "name_en": "Malqa branch",
+      "city": "riyadh",
+      "address_ar": "طريق الملك فهد، حي الملقا، الرياض",
+      "hours": "06:00-02:00",
+      "pickup_prep_min": 15
+    },
+    "jed_rawdah": {
+      "name_ar": "فرع الروضة",
+      "name_en": "Rawdah branch",
+      "city": "jeddah",
+      "address_ar": "شارع الأمير سلطان، حي الروضة، جدة",
+      "hours": "06:00-02:00",
+      "pickup_prep_min": 15
+    }
+  },
+  "zones": [
+    {"area_id": "olaya",       "name_ar": "العليا",     "aliases": ["عليا", "حي العليا", "olaya"],                 "branch": "ruh_olaya",  "fee_sar": 10, "eta_min": 30},
+    {"area_id": "sulaimaniyah","name_ar": "السليمانية", "aliases": ["سليمانية", "حي السليمانية", "sulaimaniyah"], "branch": "ruh_olaya",  "fee_sar": 12, "eta_min": 35},
+    {"area_id": "muruj",       "name_ar": "المروج",     "aliases": ["مروج", "حي المروج", "muruj"],                 "branch": "ruh_olaya",  "fee_sar": 12, "eta_min": 35},
+    {"area_id": "wurud",       "name_ar": "الورود",     "aliases": ["ورود", "حي الورود", "wurud"],                 "branch": "ruh_olaya",  "fee_sar": 15, "eta_min": 40},
+
+    {"area_id": "narjis",      "name_ar": "النرجس",     "aliases": ["نرجس", "حي النرجس", "narjis"],                "branch": "ruh_narjis", "fee_sar": 10, "eta_min": 30},
+    {"area_id": "yasmin",      "name_ar": "الياسمين",   "aliases": ["ياسمين", "حي الياسمين", "yasmin"],            "branch": "ruh_narjis", "fee_sar": 12, "eta_min": 35},
+    {"area_id": "arid",        "name_ar": "العارض",     "aliases": ["عارض", "حي العارض", "arid"],                  "branch": "ruh_narjis", "fee_sar": 12, "eta_min": 35},
+    {"area_id": "qirawan",     "name_ar": "القيروان",   "aliases": ["قيروان", "حي القيروان", "qirawan"],           "branch": "ruh_narjis", "fee_sar": 15, "eta_min": 45},
+
+    {"area_id": "malqa",       "name_ar": "الملقا",     "aliases": ["ملقا", "حي الملقا", "malqa"],                 "branch": "ruh_malqa",  "fee_sar": 10, "eta_min": 30},
+    {"area_id": "hittin",      "name_ar": "حطين",       "aliases": ["حي حطين", "hittin"],                          "branch": "ruh_malqa",  "fee_sar": 12, "eta_min": 35},
+    {"area_id": "sahafa",      "name_ar": "الصحافة",    "aliases": ["صحافة", "الصحافه", "حي الصحافة", "sahafa"],   "branch": "ruh_malqa",  "fee_sar": 12, "eta_min": 35},
+    {"area_id": "nakheel",     "name_ar": "النخيل",     "aliases": ["نخيل", "حي النخيل", "nakheel"],               "branch": "ruh_malqa",  "fee_sar": 15, "eta_min": 40},
+
+    {"area_id": "rawdah",      "name_ar": "الروضة",     "aliases": ["روضة", "الروضه", "حي الروضة", "rawdah"],      "branch": "jed_rawdah", "fee_sar": 10, "eta_min": 30},
+    {"area_id": "zahra",       "name_ar": "الزهراء",    "aliases": ["زهراء", "الزهرا", "حي الزهراء", "zahra"],     "branch": "jed_rawdah", "fee_sar": 12, "eta_min": 35},
+    {"area_id": "salamah",     "name_ar": "السلامة",    "aliases": ["سلامة", "السلامه", "حي السلامة", "salamah"],  "branch": "jed_rawdah", "fee_sar": 12, "eta_min": 35},
+    {"area_id": "khalidiyah",  "name_ar": "الخالدية",   "aliases": ["خالدية", "الخالديه", "حي الخالدية", "khalidiyah"], "branch": "jed_rawdah", "fee_sar": 15, "eta_min": 40}
+  ],
+  "short_addresses": {
+    "_note": "Fake national address short codes for testing. Each maps to an area above.",
+    "RNAB2931": "narjis",
+    "RNYS4417": "yasmin",
+    "RMLQ1208": "malqa",
+    "RMSH3560": "sahafa",
+    "ROLY7722": "olaya",
+    "RSLM5094": "sulaimaniyah",
+    "JRWD6183": "rawdah",
+    "JZHR2045": "zahra"
+  }
+}

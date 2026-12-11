@@ -1,0 +1,23 @@
+# Complaints and human handoff
+
+## Complaints
+Types: past order (late, wrong, quality), service/branch, frustration during this call.
+Collect: what happened, order ID (optional), branch, contact (caller ID).
+
+Rules:
+- Acknowledge first, collect briefly
+- Log it -> ticket ID, read back
+- Never promise refunds or compensation ("our team will contact you")
+- Offer a human anytime
+- Mid-order: keep the cart, ask afterwards if they want to continue
+
+## Human handoff
+- Never refuse or delay
+- Pass a short summary: intent, service, location, cart, complaint
+- Demo: print the summary, say "بحولك لأحد الزملاء", end
+
+## 🔸 Open decisions
+- [x] Complaints: log a ticket + offer a human
+
+## My notes
+
