@@ -5,6 +5,7 @@ tool will after validating its input.
 """
 import pytest
 
+from restaurant.clock import parse_hhmm
 from restaurant.menu import load_menu
 from restaurant.state import (
     CartLine, DeliveryLocation, OrderState, calculate, mark_changed, option_problems,
@@ -169,3 +170,17 @@ def test_mark_changed_bumps_version_and_resets_status():
     assert state.version == 4
     assert state.status == "draft"
     assert state.read_back_version == 3  # kept, so confirm can see it is out of date
+
+
+# --- opening hours (with a time) ----------------------------------------------------------
+
+def test_closed_branch_is_a_problem(menu, zd):
+    state = state_with_shakshuka(SHAKSHUKA_SIMPLE, service_type="pickup", pickup_branch="ruh_olaya")
+    view = calculate(state, menu, zd, now=parse_hhmm("03:00"))
+    assert view.problems[-1] == "ruh_olaya is closed now (03:00); hours 06:00-01:00"
+
+
+def test_open_branch_or_no_time_is_not_a_problem(menu, zd):
+    state = state_with_shakshuka(SHAKSHUKA_SIMPLE, service_type="pickup", pickup_branch="ruh_narjis")
+    assert calculate(state, menu, zd, now=parse_hhmm("12:00")).problems == []
+    assert calculate(state, menu, zd).problems == []  # no time given: hours not checked

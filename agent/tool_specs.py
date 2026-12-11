@@ -32,6 +32,15 @@ DESCRIPTIONS: dict[str, tuple[str, dict[str, str]]] = {
         "Save the caller's name (required before confirming a pickup order).",
         {"name": "The name as the caller said it"},
     ),
+    "get_branch_info": (
+        "Branch address, opening hours and whether it is open now. Read-only.",
+        {"branch": "Branch id (e.g. ruh_olaya); leave empty for all branches"},
+    ),
+    "check_zone": (
+        "Do we deliver to an area? Fee, ETA, branch and minimum order. Read-only: does NOT set "
+        "the delivery location.",
+        {"area": "Area name as the caller said it, e.g. 'الصحافة'"},
+    ),
     "search_menu": (
         "Find dishes by name (Arabic or English). Returns item_id, base price and availability "
         "at the current branch.",

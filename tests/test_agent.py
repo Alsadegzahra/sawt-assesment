@@ -14,9 +14,12 @@ from agent.hybrid import HISTORY_TURNS, MAX_MODEL_CALLS, SAFE_REPLY, HybridAgent
 from agent.log import CallLog
 from agent.prompt import render_state_block
 from agent.tool_specs import build_tool_specs, public_tool_names
+from restaurant.clock import fixed_clock
 from restaurant.menu import load_menu
 from restaurant.tools import Tools
 from restaurant.zones import load_zones
+
+NOON = fixed_clock("12:00")  # all branches open, so tests don't depend on the real time
 
 SHAKSHUKA_FULL = {"portion": ["large"], "bread": ["brown"], "extras": ["cheese", "honey"]}
 
@@ -70,7 +73,7 @@ def zd():
 def make_agent(menu, zd, tmp_path):
     def make(script):
         log = CallLog(tmp_path / "call.jsonl", quiet=True)
-        return HybridAgent(Tools(menu, zd), FakeLLM(script), "fake-model", log)
+        return HybridAgent(Tools(menu, zd, clock=NOON), FakeLLM(script), "fake-model", log)
     return make
 
 
@@ -88,7 +91,7 @@ def tool_outputs(request):
 def test_every_public_tool_has_a_spec():
     names = [spec["name"] for spec in build_tool_specs()]
     assert sorted(names) == sorted(public_tool_names())
-    assert len(names) == 13
+    assert len(names) == 15
 
 
 def test_add_item_spec_matches_signature():
@@ -103,14 +106,15 @@ def test_add_item_spec_matches_signature():
 # --- state block ---------------------------------------------------------------------------
 
 def test_state_block_new_call(menu, zd):
-    block = render_state_block(Tools(menu, zd))
+    block = render_state_block(Tools(menu, zd, clock=NOON))
     assert "Service: not chosen yet" in block
     assert "Cart: empty" in block
+    assert "Time now: 12:00 (Riyadh)" in block
     assert block.endswith("NEXT NEEDED: ask_what_they_need")
 
 
 def test_state_block_with_order(menu, zd):
-    tools = Tools(menu, zd)
+    tools = Tools(menu, zd, clock=NOON)
     tools.set_service_type("delivery")
     tools.set_delivery_location(area="النرجس")
     tools.add_item("breakfast_01", 2, SHAKSHUKA_FULL)
@@ -124,7 +128,7 @@ def test_state_block_with_order(menu, zd):
 
 
 def test_state_block_shows_problems(menu, zd):
-    tools = Tools(menu, zd)
+    tools = Tools(menu, zd, clock=NOON)
     tools.add_item("breakfast_01", 1, SHAKSHUKA_FULL)
     tools.set_service_type("delivery")
     tools.set_delivery_location(area="العليا")

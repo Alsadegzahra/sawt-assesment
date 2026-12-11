@@ -15,6 +15,7 @@ calls, a Graph calls them from its nodes. Neither needs anything else.
 import random
 from dataclasses import asdict
 
+from restaurant.clock import Clock, real_clock
 from restaurant.menu import Item
 from restaurant.next_step import next_step
 from restaurant.normalize import match_key, normalize
@@ -30,10 +31,12 @@ MAX_NOTES_LENGTH = 200
 
 
 class Tools:
-    def __init__(self, menu: dict[str, Item], zd: ZoneData, state: OrderState | None = None):
+    def __init__(self, menu: dict[str, Item], zd: ZoneData, state: OrderState | None = None,
+                 clock: Clock = real_clock):
         self.menu = menu
         self.zd = zd
         self.state = state or OrderState()
+        self.clock = clock  # opening hours; fixed_clock("23:30") in tests and demos
         # Arabic name (normalised, without "ال") + English name, searched together.
         self._search_text = {
             item.id: f"{match_key(item.name_ar)} {normalize(item.name_en)}"
@@ -98,8 +101,7 @@ class Tools:
         if self.state.service_type != "pickup":
             return self._fail("service type is not pickup; call set_service_type('pickup') first")
         if branch not in self.zd.branches:
-            choices = ", ".join(f"{b.id} ({b.name_ar})" for b in self.zd.branches.values())
-            return self._fail(f"unknown branch {branch!r}; choose one of: {choices}")
+            return self._fail(self._unknown_branch_error(branch))
         if branch == self.state.pickup_branch:
             return self._result()
         self.state.pickup_branch = branch
@@ -120,6 +122,38 @@ class Tools:
         self._changed()
         return self._result()
 
+    # --- information (read-only: never changes the order) ----------------------------
+
+    def get_branch_info(self, branch: str = "") -> dict:
+        """One branch, or all of them: address, hours and whether it is open right now."""
+        if branch and branch not in self.zd.branches:
+            return self._fail(self._unknown_branch_error(branch))
+        now = self.clock()
+        chosen = [self.zd.branches[branch]] if branch else list(self.zd.branches.values())
+        branches = [
+            {"branch": b.id, "name_ar": b.name_ar, "city": b.city, "address_ar": b.address_ar,
+             "hours": b.hours, "open_now": b.is_open(now), "pickup_prep_min": b.pickup_prep_min}
+            for b in chosen
+        ]
+        self._mark_info()
+        return self._result(data={"time_now": f"{now:%H:%M}", "branches": branches})
+
+    def check_zone(self, area: str) -> dict:
+        """Do we deliver to this area? Fee, ETA and branch, without setting the location."""
+        if not area.strip():
+            return self._fail("area is empty")
+        self._mark_info()
+        zone = self.zd.find_by_name(area)
+        if zone is None:  # not an error: the answer is "not in our delivery areas"
+            return self._result(data={"delivers": False, "area": area})
+        branch = self.zd.branches[zone.branch]
+        return self._result(data={
+            "delivers": True, "area": zone.name_ar, "branch": branch.id,
+            "branch_name_ar": branch.name_ar, "branch_open_now": branch.is_open(self.clock()),
+            "fee_sar": zone.fee_sar, "eta_min": zone.eta_min,
+            "min_order_sar": self.zd.min_delivery_order_sar,
+        })
+
     # --- menu (read-only) ----------------------------------------------------------
 
     def search_menu(self, query: str) -> dict:
@@ -136,7 +170,7 @@ class Tools:
         # Highest score first; ties keep menu order (sort is stable).
         scored.sort(key=lambda pair: -pair[0])
 
-        branch = calculate(self.state, self.menu, self.zd).branch
+        branch = self._view().branch
         matches = [self._item_brief(self.menu[item_id], branch)
                    for _, item_id in scored[:SEARCH_LIMIT]]
         return self._result(data={"matches": matches})
@@ -145,7 +179,7 @@ class Tools:
         item = self.menu.get(item_id)
         if item is None:
             return self._fail(f"unknown item_id {item_id!r}; use search_menu first")
-        branch = calculate(self.state, self.menu, self.zd).branch
+        branch = self._view().branch
         details = self._item_brief(item, branch)
         details["option_groups"] = [
             {
@@ -219,7 +253,7 @@ class Tools:
 
     def get_order_summary(self) -> dict:
         """The read-back. Saves read_back_version only if the order could be confirmed."""
-        view = calculate(self.state, self.menu, self.zd)
+        view = self._view()
         blockers = self._confirm_blockers(view)
         if not blockers and self.state.status == "draft":
             self.state.read_back_version = self.state.version
@@ -232,7 +266,7 @@ class Tools:
             return self._result(data={"order_id": s.order_id, "already_confirmed": True})
         if s.status == "cancelled":
             return self._fail("the order is cancelled")
-        blockers = self._confirm_blockers(calculate(s, self.menu, self.zd))
+        blockers = self._confirm_blockers(self._view())
         if blockers:
             return self._fail("cannot confirm: " + "; ".join(blockers))
         if s.read_back_version != s.version:
@@ -269,7 +303,7 @@ class Tools:
             return "; ".join(problems)
         if len(line.notes) > MAX_NOTES_LENGTH:
             return f"notes are longer than {MAX_NOTES_LENGTH} characters"
-        branch = calculate(self.state, self.menu, self.zd).branch
+        branch = self._view().branch
         if branch is not None and branch not in item.available_at:
             return f"{item.name_ar} is not available at {branch}"
         return None
@@ -293,6 +327,19 @@ class Tools:
         blockers.extend(view.problems)
         return blockers
 
+    def _view(self) -> OrderView:
+        """Fresh calculation at the clock's time (so a closed branch shows as a problem)."""
+        return calculate(self.state, self.menu, self.zd, now=self.clock())
+
+    def _unknown_branch_error(self, branch: str) -> str:
+        choices = ", ".join(f"{b.id} ({b.name_ar})" for b in self.zd.branches.values())
+        return f"unknown branch {branch!r}; choose one of: {choices}"
+
+    def _mark_info(self) -> None:
+        """An information question. Call metadata only: no new version."""
+        if self.state.intent == "unknown":
+            self.state.intent = "info"
+
     def _closed_error(self) -> str | None:
         if self.state.status in ("confirmed", "cancelled"):
             return f"the order is {self.state.status}; it can no longer be changed"
@@ -308,7 +355,7 @@ class Tools:
         return self._result(ok=False, error=error)
 
     def _result(self, ok: bool = True, error: str | None = None, data: dict | None = None) -> dict:
-        view = calculate(self.state, self.menu, self.zd)
+        view = self._view()
         s = self.state
         location = s.delivery_location
         summary = {

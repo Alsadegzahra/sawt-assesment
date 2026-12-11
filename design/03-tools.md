@@ -29,8 +29,9 @@ Every tool returns: ok, error, data, state summary, next_needed.
 - cancel_order()
 
 ## Info (read-only, never change the order)
-- get_branch_info(branch?)
-- check_zone(area) without setting it
+- get_branch_info(branch?): address, hours, open_now (mock clock); empty = all branches
+- check_zone(area) without setting it: delivers yes/no, branch, fee, ETA, minimum, branch open now. An unknown area is an answer (`delivers: false`), not an error
+- Both set intent unknown -> info (call metadata, no new version) and leave an order's intent alone
 
 ## Support
 - log_complaint(details, order_id?, branch?) -> ticket ID

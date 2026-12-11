@@ -3,6 +3,7 @@ import json
 
 import pytest
 
+from restaurant.clock import parse_hhmm
 from restaurant.zones import DEFAULT_ZONES_PATH, clean_short_code, load_zones
 
 
@@ -80,4 +81,35 @@ def test_alias_shared_by_two_areas_fails(tmp_path):
 def test_short_code_to_unknown_area_fails(tmp_path):
     path = _write_broken(tmp_path, lambda raw: raw["short_addresses"].update(ABCD1234="nowhere"))
     with pytest.raises(ValueError, match="unknown area"):
+        load_zones(path)
+
+
+# --- opening hours ----------------------------------------------------------------------
+
+@pytest.mark.parametrize("hhmm, is_open", [
+    ("05:59", False), ("06:00", True), ("12:00", True), ("23:59", True),
+    ("00:30", True),  # after midnight, before closing
+    ("01:00", False), ("03:00", False),
+])
+def test_olaya_hours_past_midnight(zd, hhmm, is_open):
+    # Olaya: 06:00-01:00
+    assert zd.branches["ruh_olaya"].is_open(parse_hhmm(hhmm)) is is_open
+
+
+def test_malqa_closes_later_than_olaya(zd):
+    # Malqa: 06:00-02:00
+    t = parse_hhmm("01:30")
+    assert zd.branches["ruh_malqa"].is_open(t) and not zd.branches["ruh_olaya"].is_open(t)
+
+
+def test_same_day_hours(tmp_path):
+    path = _write_broken(tmp_path, lambda raw: raw["branches"]["ruh_olaya"].update(hours="09:00-17:00"))
+    olaya = load_zones(path).branches["ruh_olaya"]
+    assert olaya.is_open(parse_hhmm("09:00")) and not olaya.is_open(parse_hhmm("17:00"))
+
+
+@pytest.mark.parametrize("hours", ["6-1", "06:00", "25:00-01:00", "06:00-06:00"])
+def test_bad_hours_fail(tmp_path, hours):
+    path = _write_broken(tmp_path, lambda raw: raw["branches"]["ruh_olaya"].update(hours=hours))
+    with pytest.raises(ValueError, match="ruh_olaya: hours"):
         load_zones(path)

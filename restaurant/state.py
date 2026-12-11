@@ -9,6 +9,7 @@ This module does not know about the LLM or about Hybrid vs Graph. Tools
 `mark_changed()`.
 """
 from dataclasses import dataclass, field
+from datetime import time
 
 from restaurant.menu import Item
 from restaurant.zones import ZoneData
@@ -155,7 +156,9 @@ class OrderView:
     problems: list[str]  # line problems + order problems (e.g. below minimum)
 
 
-def calculate(state: OrderState, menu: dict[str, Item], zd: ZoneData) -> OrderView:
+def calculate(state: OrderState, menu: dict[str, Item], zd: ZoneData,
+              now: time | None = None) -> OrderView:
+    """Everything derived from the state. With `now`, a closed branch is a problem."""
     branch = current_branch(state, zd)
     fee = delivery_fee(state, zd)
 
@@ -180,6 +183,8 @@ def calculate(state: OrderState, menu: dict[str, Item], zd: ZoneData) -> OrderVi
         problems.append(
             f"delivery minimum is {zd.min_delivery_order_sar} SAR, subtotal is {subtotal} SAR"
         )
+    if now is not None and branch is not None and not zd.branches[branch].is_open(now):
+        problems.append(f"{branch} is closed now ({now:%H:%M}); hours {zd.branches[branch].hours}")
 
     return OrderView(branch=branch, delivery_fee=fee, eta_min=eta_min(state, zd), lines=lines,
                      subtotal=subtotal, total=subtotal + (fee or 0), problems=problems)

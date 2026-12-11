@@ -4,9 +4,12 @@ Part 1: service, location, customer name and menu tools.
 """
 import pytest
 
+from restaurant.clock import fixed_clock
 from restaurant.menu import load_menu
 from restaurant.tools import Tools
 from restaurant.zones import load_zones
+
+NOON = fixed_clock("12:00")  # all branches open, so tests don't depend on the real time
 
 
 @pytest.fixture(scope="module")
@@ -21,7 +24,7 @@ def zd():
 
 @pytest.fixture
 def tools(menu, zd):
-    return Tools(menu, zd)  # a fresh call for every test
+    return Tools(menu, zd, clock=NOON)  # a fresh call for every test; open hours
 
 
 def assert_refused(tools, result, version_before):
@@ -504,4 +507,73 @@ def test_cancel_keeps_cart_and_blocks_everything(tools):
     assert result["next_needed"] == "close_cancelled"
     assert len(tools.state.lines) == 1  # kept for the log
     assert_refused(tools, tools.add_item(SHAKSHUKA, 1, SHAKSHUKA_SIMPLE), 3)
+    assert tools.confirm_order()["ok"] is False
+
+
+# ======================================================================================
+# Information tools and opening hours
+# ======================================================================================
+
+def test_branch_info_all_branches(tools):
+    result = tools.get_branch_info()
+    assert result["ok"]
+    assert result["data"]["time_now"] == "12:00"
+    branches = result["data"]["branches"]
+    assert [b["branch"] for b in branches] == ["ruh_olaya", "ruh_narjis", "ruh_malqa", "jed_rawdah"]
+    assert all(b["open_now"] for b in branches)
+    assert branches[0]["hours"] == "06:00-01:00"
+
+
+def test_branch_info_at_night(menu, zd):
+    tools = Tools(menu, zd, clock=fixed_clock("01:30"))
+    open_now = {b["branch"]: b["open_now"] for b in tools.get_branch_info()["data"]["branches"]}
+    assert open_now == {"ruh_olaya": False, "ruh_narjis": False, "ruh_malqa": True, "jed_rawdah": True}
+
+
+def test_branch_info_unknown_branch(tools):
+    result = tools.get_branch_info("ruh_nowhere")
+    assert result["ok"] is False and "ruh_olaya (فرع العليا)" in result["error"]
+
+
+def test_info_never_changes_the_order(tools):
+    tools.get_branch_info("ruh_olaya")
+    tools.check_zone("الصحافه")
+    assert tools.state.version == 0
+    assert tools.state.service_type == "unknown" and tools.state.delivery_location is None
+    assert tools.state.intent == "info"
+
+
+def test_info_keeps_order_intent(tools):
+    ready_delivery(tools)
+    result = tools.check_zone("الملقا")
+    assert tools.state.intent == "order"
+    assert result["next_needed"] == "read_back_order"  # back to where they were
+
+
+def test_check_zone_known_area(tools):
+    data = tools.check_zone("حي النرجس")["data"]
+    assert data == {"delivers": True, "area": data["area"], "branch": "ruh_narjis",
+                    "branch_name_ar": "فرع النرجس", "branch_open_now": True,
+                    "fee_sar": 10, "eta_min": 30, "min_order_sar": 30}
+
+
+def test_check_zone_unknown_area_is_an_answer_not_an_error(tools):
+    result = tools.check_zone("الدمام")
+    assert result["ok"] and result["data"] == {"delivers": False, "area": "الدمام"}
+
+
+def test_check_zone_empty(tools):
+    assert tools.check_zone("  ")["ok"] is False
+
+
+def test_closed_branch_blocks_confirm(menu, zd):
+    tools = Tools(menu, zd, clock=fixed_clock("03:00"))
+    tools.set_service_type("pickup")
+    tools.set_pickup_branch("ruh_narjis")
+    tools.set_customer_name("زهراء")
+    tools.add_item(SHAKSHUKA, 1, SHAKSHUKA_SIMPLE)
+    tools.finish_ordering()
+    result = tools.get_order_summary()
+    assert result["data"]["blockers"] == ["ruh_narjis is closed now (03:00); hours 06:00-01:00"]
+    assert result["next_needed"] == "fix_problems"
     assert tools.confirm_order()["ok"] is False

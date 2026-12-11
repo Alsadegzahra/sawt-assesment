@@ -7,8 +7,10 @@ and the agent asks again (design/04-delivery.md: "never guess").
 import json
 import re
 from dataclasses import dataclass
+from datetime import time
 from pathlib import Path
 
+from restaurant.clock import parse_hhmm
 from restaurant.normalize import match_key, normalize
 
 DEFAULT_ZONES_PATH = Path(__file__).resolve().parent.parent / "data" / "zones.json"
@@ -23,8 +25,15 @@ class Branch:
     name_en: str
     city: str
     address_ar: str
-    hours: str  # "06:00-01:00"; parsed with the mock clock in a later step
+    hours: str  # "06:00-01:00" as written in zones.json (closing after midnight is allowed)
     pickup_prep_min: int
+    opens: time  # parsed from hours at load
+    closes: time
+
+    def is_open(self, now: time) -> bool:
+        if self.opens < self.closes:  # same day, e.g. 09:00-17:00
+            return self.opens <= now < self.closes
+        return now >= self.opens or now < self.closes  # past midnight, e.g. 06:00-01:00
 
 
 @dataclass(frozen=True)
@@ -81,7 +90,7 @@ def load_zones(path: Path = DEFAULT_ZONES_PATH) -> ZoneData:
         raw = json.load(f)
 
     branches = {
-        branch_id: Branch(id=branch_id, **fields)
+        branch_id: Branch(id=branch_id, **fields, **_parse_hours(branch_id, fields["hours"]))
         for branch_id, fields in raw["branches"].items()
     }
 
@@ -126,3 +135,15 @@ def load_zones(path: Path = DEFAULT_ZONES_PATH) -> ZoneData:
         short_codes=short_codes,
         name_index=name_index,
     )
+
+
+def _parse_hours(branch_id: str, hours: str) -> dict:
+    """'06:00-01:00' -> {"opens": time(6, 0), "closes": time(1, 0)}."""
+    try:
+        opens_text, closes_text = hours.split("-")
+        opens, closes = parse_hhmm(opens_text), parse_hhmm(closes_text)
+    except ValueError:
+        raise ValueError(f"{branch_id}: hours {hours!r} must look like '06:00-01:00'") from None
+    if opens == closes:
+        raise ValueError(f"{branch_id}: hours {hours!r} open and close at the same time")
+    return {"opens": opens, "closes": closes}

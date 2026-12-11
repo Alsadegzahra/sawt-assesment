@@ -17,6 +17,7 @@ from openai import OpenAI
 from agent.config import Settings, load_settings
 from agent.hybrid import HybridAgent
 from agent.log import CallLog
+from restaurant.clock import fixed_clock, real_clock
 from restaurant.menu import load_menu
 from restaurant.tools import Tools
 from restaurant.zones import load_zones
@@ -27,10 +28,12 @@ GREETING = "هلا والله، حياك الله! وش تحب تطلب اليو
 
 def new_call(menu, zd, client, settings: Settings, quiet: bool) -> HybridAgent:
     path = LOG_DIR / f"{datetime.now():%Y%m%d-%H%M%S}.jsonl"
-    agent = HybridAgent(Tools(menu, zd), client, settings.llm_model, CallLog(path, quiet),
-                        settings.llm_reasoning_effort)
+    clock = fixed_clock(settings.mock_time) if settings.mock_time else real_clock
+    agent = HybridAgent(Tools(menu, zd, clock=clock), client, settings.llm_model,
+                        CallLog(path, quiet), settings.llm_reasoning_effort)
+    time_text = f"{settings.mock_time} (MOCK_TIME)" if settings.mock_time else "Riyadh now"
     print(f"\n--- new call · model {settings.llm_model} (reasoning {settings.llm_reasoning_effort})"
-          f" · log {path.relative_to(LOG_DIR.parent)} ---")
+          f" · clock {time_text} · log {path.relative_to(LOG_DIR.parent)} ---")
     print(f"المطعم: {GREETING}")
     return agent
 

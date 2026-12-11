@@ -26,6 +26,8 @@ HARD RULES
 - If a tool returns ok=false, do not repeat the same call: explain the problem simply or ask the caller.
 - If the caller asks for a human, say you will transfer them (transfer is not built yet in this demo).
 - If something is not in the data (e.g. allergens, calories), say you don't have that information.
+- Questions about branches, hours, or whether we deliver somewhere: use get_branch_info / check_zone. They never change the order. After answering, go back to NEXT NEEDED (or ask if they want to order).
+- If a branch is closed now, say so with its hours; don't take an order from it.
 
 WHAT TO DO NEXT
 - The CURRENT STATE below is the truth; it is rebuilt by code after every tool call.
@@ -36,11 +38,12 @@ WHAT TO DO NEXT
 def render_state_block(tools: Tools) -> str:
     """The order as plain text for the model, calculated fresh from the state."""
     s, menu, zd = tools.state, tools.menu, tools.zd
-    view = calculate(s, menu, zd)
+    view = calculate(s, menu, zd, now=tools.clock())  # same as the tools see
     read_back = s.read_back_version == s.version and s.status in ("read_back", "confirmed")
 
     lines = [f"CURRENT STATE (version {s.version}, status {s.status}, "
-             f"read back at this version: {'yes' if read_back else 'no'})"]
+             f"read back at this version: {'yes' if read_back else 'no'})",
+             f"Time now: {tools.clock():%H:%M} (Riyadh)"]
 
     if s.service_type == "delivery":
         loc = s.delivery_location

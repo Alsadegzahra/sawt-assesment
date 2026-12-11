@@ -46,6 +46,7 @@ Pipeline: Arabic audio -> STT -> agent and tools -> TTS -> Arabic audio.
 | Fri 11 Dec | Skip Azure; compare ElevenLabs vs OpenAI | Azure signup blocked; same evidence with keys we have |
 | Fri 11 Dec | Hybrid chosen; Graph spike skipped | Hybrid passed the spike and handles non-linear journeys (next step recalculated from state); time better spent on features and voice |
 | Fri 11 Dec | Ask "anything else?" before the read-back | Spike read the whole order back after every dish; `finish_ordering` tool marks the caller is done |
+| Fri 11 Dec | Closed branch = problem that blocks confirm | Same path as an unavailable dish; the agent explains and can suggest another branch |
 | | | |
 
 ## My notes
