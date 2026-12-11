@@ -17,6 +17,12 @@ Mock: send_whatsapp writes messages to an outbox file shown in the demo.
 - Pin is a bonus check, not required
 - One message per event (no duplicates)
 
+## Built (Fri 11 Dec)
+- `restaurant/outbox.py`: in memory, plus `logs/whatsapp_outbox.jsonl` in the CLI (gitignored). The CLI prints each message.
+- Caller number = mock caller ID (`MOCK_CALLER_ID` in `.env`).
+- Next step after confirm: `send_order_whatsapp` -> `give_order_id_and_close`.
+- Location pin is a fake link (`https://example.com/share-location`).
+
 ## Note
 Sawt's site describes calls followed by WhatsApp updates. Phrase carefully; confirm on the official site.
 

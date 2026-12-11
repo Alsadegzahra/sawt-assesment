@@ -10,11 +10,15 @@ from restaurant.state import OrderState, OrderView
 def next_step(state: OrderState, view: OrderView) -> str:
     if state.handoff_requested:
         return "hand_off"
-    if state.intent == "complaint":
+    if state.intent == "complaint":  # complaint-only call; mid-order complaints keep intent "order"
+        if "complaint_ticket" not in state.whatsapp_sent:
+            return "send_complaint_whatsapp"
         return "finish_complaint"
     if state.status == "cancelled":
         return "close_cancelled"
     if state.status == "confirmed":
+        if "order_confirmed" not in state.whatsapp_sent:
+            return "send_order_whatsapp"
         return "give_order_id_and_close"
     if state.intent != "order":  # unknown, or an info-only call so far
         return "ask_what_they_need"

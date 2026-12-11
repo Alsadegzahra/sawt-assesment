@@ -3,7 +3,7 @@
 The next step is worked out from the state, not remembered. First rule that matches wins.
 
 1. handoff requested -> hand off
-2. complaint in progress -> finish complaint
+2. complaint-only call -> send ticket WhatsApp (`send_complaint_whatsapp`), then finish complaint
 3. intent unknown -> ask what they need
 4. service type unknown -> ask delivery or pickup
 5. delivery and no valid location -> ask location
@@ -14,7 +14,7 @@ The next step is worked out from the state, not remembered. First rule that matc
 10. pickup and no name -> ask their name
 11. not read back at current version -> read back
 12. read back, not confirmed -> ask for confirmation
-13. confirmed -> give order ID, send WhatsApp, close
+13. confirmed -> send WhatsApp (`send_order_whatsapp`), then give order ID and close
 
 ### "Anything else?" (added Fri 11 Dec, after the Hybrid spike)
 - State has `ordering_done`. The tool `finish_ordering` sets it when the caller says they want nothing else.

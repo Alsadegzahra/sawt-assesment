@@ -18,6 +18,7 @@ INTENTS = ("unknown", "order", "info", "complaint")
 SERVICE_TYPES = ("unknown", "delivery", "pickup")
 LOCATION_SOURCES = ("area", "landmark", "short_code")
 STATUSES = ("draft", "read_back", "confirmed", "cancelled")
+WHATSAPP_EVENTS = ("order_confirmed", "location_pin", "pickup_details", "complaint_ticket")
 
 
 # --- stored facts --------------------------------------------------------------
@@ -28,6 +29,14 @@ class DeliveryLocation:
     source: str  # one of LOCATION_SOURCES
     landmark_note: str = ""  # saved exactly as said, not validated
     building_note: str = ""  # free text for the driver
+
+
+@dataclass
+class Complaint:
+    details: str  # what happened, in the caller's words
+    ticket_id: str
+    order_ref: str = ""  # a past order ID if the caller gave one (not checked: no order history)
+    branch: str | None = None
 
 
 @dataclass
@@ -44,6 +53,7 @@ class OrderState:
     # Call
     intent: str = "unknown"
     handoff_requested: bool = False
+    handoff_reason: str = ""  # the summary for the human is calculated from the state
     caller_phone: str = ""  # mock caller ID
     customer_name: str = ""  # needed for pickup
     # Service
@@ -59,6 +69,9 @@ class OrderState:
     read_back_version: int | None = None
     status: str = "draft"
     order_id: str | None = None
+    # Support
+    complaint: Complaint | None = None  # one per call; logging again returns the same ticket
+    whatsapp_sent: list[str] = field(default_factory=list)  # events already sent (once each)
 
 
 def mark_changed(state: OrderState) -> None:

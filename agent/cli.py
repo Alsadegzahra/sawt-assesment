@@ -4,6 +4,8 @@
     uv run python -m agent.cli --quiet    # replies only
 
 Commands: /state (full state as JSON), /reset (new call), /quit
+Mock WhatsApp messages are printed and appended to logs/whatsapp_outbox.jsonl.
+When the agent hands off to a human, the summary is printed and a new call starts.
 """
 import argparse
 import json
@@ -19,18 +21,22 @@ from agent.hybrid import HybridAgent
 from agent.log import CallLog
 from restaurant.clock import fixed_clock, real_clock
 from restaurant.menu import load_menu
-from restaurant.tools import Tools
+from restaurant.outbox import Outbox
+from restaurant.tools import Tools, handoff_summary
 from restaurant.zones import load_zones
 
 LOG_DIR = Path(__file__).resolve().parent.parent / "logs"
 GREETING = "هلا والله، حياك الله! وش تحب تطلب اليوم؟"
+OUTBOX_PATH = LOG_DIR / "whatsapp_outbox.jsonl"
 
 
 def new_call(menu, zd, client, settings: Settings, quiet: bool) -> HybridAgent:
     path = LOG_DIR / f"{datetime.now():%Y%m%d-%H%M%S}.jsonl"
     clock = fixed_clock(settings.mock_time) if settings.mock_time else real_clock
-    agent = HybridAgent(Tools(menu, zd, clock=clock), client, settings.llm_model,
-                        CallLog(path, quiet), settings.llm_reasoning_effort)
+    tools = Tools(menu, zd, clock=clock, outbox=Outbox(OUTBOX_PATH))
+    tools.state.caller_phone = settings.caller_phone
+    agent = HybridAgent(tools, client, settings.llm_model, CallLog(path, quiet),
+                        settings.llm_reasoning_effort)
     time_text = f"{settings.mock_time} (MOCK_TIME)" if settings.mock_time else "Riyadh now"
     print(f"\n--- new call · model {settings.llm_model} (reasoning {settings.llm_reasoning_effort})"
           f" · clock {time_text} · log {path.relative_to(LOG_DIR.parent)} ---")
@@ -67,7 +73,14 @@ def main() -> None:
             agent.log.end(agent.tools.state)
             agent = new_call(menu, zd, client, settings, quiet)
             continue
+        sent_before = len(agent.tools.outbox.messages)
         print(f"المطعم: {agent.turn(text)}")
+        for message in agent.tools.outbox.messages[sent_before:]:
+            print(f"\n[WhatsApp → {message['to']} · {message['event']}]\n{message['text']}\n")
+        if agent.tools.state.handoff_requested:
+            print(f"\n[Transferred to a human. Summary:]\n{handoff_summary(agent.tools)}")
+            agent.log.end(agent.tools.state)
+            agent = new_call(menu, zd, client, settings, quiet)
 
     agent.log.end(agent.tools.state)
 

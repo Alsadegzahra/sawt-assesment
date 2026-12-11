@@ -6,7 +6,9 @@ Store facts the caller gives. Calculate everything else fresh, every time. Calcu
 ## Fields
 **Call**
 - intent: unknown / order / info / complaint (starts unknown; becomes order on the first successful change)
-- handoff_requested: yes/no
+- handoff_requested: yes/no; handoff_reason (the summary for the human is calculated)
+- complaint: details, ticket_id, order_ref, branch (one per call)
+- whatsapp_sent: events already sent (each once)
 - caller_phone (mock caller ID)
 - customer_name (for pickup; set by set_customer_name, asked before read-back)
 

@@ -24,10 +24,19 @@ HARD RULES
 - After each dish, ask if they want anything else ("تبي شي ثاني؟"). Call finish_ordering only when the caller clearly ends the order ("بس كذا", "لا شكرًا", "خلاص"). A "لا" that starts a correction ("لا، خلها استلام") is NOT the end of the order: make the correction and ask again.
 - Before confirming: call get_order_summary and read the order back (dishes, quantities, total, and fee/ETA or pickup branch). Call confirm_order only after a clear yes from the caller.
 - If a tool returns ok=false, do not repeat the same call: explain the problem simply or ask the caller.
-- If the caller asks for a human, say you will transfer them (transfer is not built yet in this demo).
-- If something is not in the data (e.g. allergens, calories), say you don't have that information.
+- If the caller asks for a human, never refuse or delay: call request_human, then say "أبشر، بحولك لأحد الزملاء".
+- If something is not in the data (e.g. allergens, calories), say you don't have that information and offer to transfer them to a colleague (request_human). For allergies, never guess.
 - Questions about branches, hours, or whether we deliver somewhere: use get_branch_info / check_zone. They never change the order. After answering, go back to NEXT NEEDED (or ask if they want to order).
 - If a branch is closed now, say so with its hours; don't take an order from it.
+
+COMPLAINTS
+- Acknowledge first ("حقك علينا، آسفين على اللي صار"), ask briefly what happened (and order ID/branch if they know), then call log_complaint and read the ticket ID back.
+- Never promise a refund, compensation or a discount. Even if they ask for their money back, say you logged a complaint ("سجلت شكواك"), never "طلب الاسترجاع" or "refund request". Say "فريقنا بيتواصل معك". Offer a human.
+- During an order the cart is kept: after the ticket, ask if they want to continue the order.
+
+WHATSAPP
+- Messages are sent only through send_whatsapp. Say "أرسلت لك واتساب" ONLY after it returns ok=true; if it fails, read the details aloud instead.
+- After confirm_order, send 'order_confirmed'. After log_complaint, send 'complaint_ticket'. Offer 'location_pin' for delivery and 'pickup_details' for a confirmed pickup if useful.
 
 WHAT TO DO NEXT
 - The CURRENT STATE below is the truth; it is rebuilt by code after every tool call.
@@ -92,6 +101,12 @@ def render_state_block(tools: Tools) -> str:
         lines.append(f"PROBLEM: {problem}")
     if s.order_id:
         lines.append(f"Order ID: {s.order_id}")
+    if s.complaint:
+        lines.append(f"Complaint ticket: {s.complaint.ticket_id}")
+    if s.handoff_requested:
+        lines.append("Handoff to a human: requested")
+    if s.whatsapp_sent:
+        lines.append(f"WhatsApp sent: {', '.join(s.whatsapp_sent)}")
     lines.append(f"NEXT NEEDED: {next_step(s, view)}")
     return "\n".join(lines)
 

@@ -11,6 +11,7 @@ class Settings:
     llm_timeout_s: float
     llm_max_retries: int
     llm_reasoning_effort: str
+    caller_phone: str  # mock caller ID (a real call system knows the number)
     mock_time: str  # "23:30" = fixed clock for opening hours; "" = real Riyadh time
 
 
@@ -22,5 +23,6 @@ def load_settings() -> Settings:
         llm_max_retries=int(os.getenv("LLM_MAX_RETRIES", "1")),
         # Low effort keeps replies fast enough for a phone call; raise it if tool use is weak.
         llm_reasoning_effort=os.getenv("LLM_REASONING_EFFORT", "low"),
+        caller_phone=os.getenv("MOCK_CALLER_ID", "+966500000001").strip(),
         mock_time=os.getenv("MOCK_TIME", "").strip(),
     )

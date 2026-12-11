@@ -19,8 +19,10 @@ from restaurant.clock import Clock, real_clock
 from restaurant.menu import Item
 from restaurant.next_step import next_step
 from restaurant.normalize import match_key, normalize
+from restaurant.outbox import Outbox
 from restaurant.state import (
-    CartLine, DeliveryLocation, OrderState, OrderView, calculate, mark_changed, option_problems,
+    WHATSAPP_EVENTS, CartLine, Complaint, DeliveryLocation, OrderState, OrderView, calculate,
+    mark_changed, option_problems,
 )
 from restaurant.zones import ZoneData, clean_short_code
 
@@ -28,15 +30,18 @@ SEARCH_LIMIT = 5
 MAX_NAME_LENGTH = 40
 MIN_QUANTITY, MAX_QUANTITY = 1, 20
 MAX_NOTES_LENGTH = 200
+MAX_COMPLAINT_LENGTH = 500
+LOCATION_PIN_LINK = "https://example.com/share-location"  # mock link
 
 
 class Tools:
     def __init__(self, menu: dict[str, Item], zd: ZoneData, state: OrderState | None = None,
-                 clock: Clock = real_clock):
+                 clock: Clock = real_clock, outbox: Outbox | None = None):
         self.menu = menu
         self.zd = zd
         self.state = state or OrderState()
         self.clock = clock  # opening hours; fixed_clock("23:30") in tests and demos
+        self.outbox = outbox or Outbox()  # mock WhatsApp; in memory unless given a file
         # Arabic name (normalised, without "ال") + English name, searched together.
         self._search_text = {
             item.id: f"{match_key(item.name_ar)} {normalize(item.name_en)}"
@@ -283,6 +288,89 @@ class Tools:
         self.state.status = "cancelled"  # cart is kept, for the log
         return self._result()
 
+    # --- support: complaints, human, WhatsApp (never change the order) ---------------
+
+    def log_complaint(self, details: str, order_id: str = "", branch: str = "") -> dict:
+        """Record a complaint and give a ticket ID. One per call: logging again returns the same ticket."""
+        s = self.state
+        if s.complaint is not None:
+            return self._result(data={"ticket_id": s.complaint.ticket_id, "already_logged": True})
+        details = details.strip()
+        if not details:
+            return self._fail("details are empty: ask the caller what happened")
+        if len(details) > MAX_COMPLAINT_LENGTH:
+            return self._fail(f"details are longer than {MAX_COMPLAINT_LENGTH} characters")
+        if branch and branch not in self.zd.branches:
+            return self._fail(self._unknown_branch_error(branch))
+        ticket_id = "C" + str(random.randint(10000, 99999))
+        s.complaint = Complaint(details, ticket_id, order_id.strip(), branch or None)
+        if s.intent in ("unknown", "info"):  # mid-order complaints keep intent "order" and the cart
+            s.intent = "complaint"
+        return self._result(data={"ticket_id": ticket_id, "already_logged": False})
+
+    def request_human(self, reason: str = "") -> dict:
+        """Hand the call to a person. Never refused, in any status."""
+        s = self.state
+        if not s.handoff_requested:
+            s.handoff_requested = True
+            s.handoff_reason = reason.strip() or "caller asked for a human"
+        return self._result(data={"summary_for_human": handoff_summary(self)})
+
+    def send_whatsapp(self, event: str) -> dict:
+        """Mock WhatsApp. The text is built here from the state, never by the LLM. Once per event."""
+        s = self.state
+        if event not in WHATSAPP_EVENTS:
+            return self._fail(f"unknown event {event!r}; choose one of: {', '.join(WHATSAPP_EVENTS)}")
+        if event in s.whatsapp_sent:
+            return self._result(data={"sent": True, "already_sent": True})
+        if not s.caller_phone:
+            return self._fail("no caller number; read the details aloud instead")
+        text = self._whatsapp_text(event)
+        if text.startswith("error: "):
+            return self._fail(text.removeprefix("error: "))
+        try:
+            self.outbox.send(s.caller_phone, event, text)
+        except OSError as e:
+            return self._fail(f"WhatsApp failed ({e}); read the details aloud instead")
+        s.whatsapp_sent.append(event)
+        return self._result(data={"sent": True, "already_sent": False})
+
+    def _whatsapp_text(self, event: str) -> str:
+        """Message text in Arabic, or 'error: ...' if the state doesn't allow this event yet."""
+        s, view = self.state, self._view()
+        if event == "order_confirmed":
+            if s.status != "confirmed":
+                return "error: the order is not confirmed"
+            lines = [f"تم تأكيد طلبك. رقم الطلب: {s.order_id}"]
+            lines += [f"- {lv.quantity} × {lv.name_ar}: {lv.line_total} ريال" for lv in view.lines]
+            if s.service_type == "delivery":
+                zone = self.zd.zones[s.delivery_location.area_id]
+                lines.append(f"التوصيل: {view.delivery_fee} ريال")
+                lines.append(f"المجموع: {view.total} ريال")
+                lines.append(f"التوصيل إلى {zone.name_ar} خلال {view.eta_min} دقيقة تقريبًا")
+            else:
+                lines.append(f"المجموع: {view.total} ريال")
+                lines.append(f"الاستلام من {self.zd.branches[s.pickup_branch].name_ar} "
+                             f"بعد {view.eta_min} دقيقة، باسم {s.customer_name}")
+            return "\n".join(lines)
+        if event == "location_pin":
+            if s.service_type != "delivery" or s.delivery_location is None:
+                return "error: only for delivery, after the location is set"
+            if s.status == "cancelled":
+                return "error: the order is cancelled"
+            return f"عشان يوصلك المندوب بالضبط، شارك موقعك من هنا: {LOCATION_PIN_LINK}"
+        if event == "pickup_details":
+            if s.service_type != "pickup" or s.status != "confirmed":
+                return "error: only for a confirmed pickup order"
+            branch = self.zd.branches[s.pickup_branch]
+            return (f"{branch.name_ar}: {branch.address_ar}. الدوام {branch.hours}. "
+                    f"طلبك رقم {s.order_id} جاهز بعد {view.eta_min} دقيقة.")
+        # complaint_ticket
+        if s.complaint is None:
+            return "error: no complaint logged"
+        return (f"استلمنا ملاحظتك، رقم التذكرة: {s.complaint.ticket_id}. "
+                "فريقنا بيتواصل معك.")
+
     # --- helpers ------------------------------------------------------------------
 
     def _find_line(self, line_id: int) -> CartLine | None:
@@ -347,7 +435,7 @@ class Tools:
 
     def _changed(self) -> None:
         """Bookkeeping for every successful change."""
-        if self.state.intent in ("unknown", "info"):  # changing the order means ordering
+        if self.state.intent in ("unknown", "info", "complaint"):  # changing the order means ordering
             self.state.intent = "order"
         mark_changed(self.state)
 
@@ -378,6 +466,9 @@ class Tools:
             "status": s.status,
             "order_id": s.order_id,
             "ordering_done": s.ordering_done,
+            "complaint_ticket": s.complaint.ticket_id if s.complaint else None,
+            "handoff_requested": s.handoff_requested,
+            "whatsapp_sent": list(s.whatsapp_sent),
         }
         return {"ok": ok, "error": error, "data": data or {}, "summary": summary,
                 "next_needed": next_step(s, view)}
@@ -389,3 +480,28 @@ class Tools:
             "category_ar": item.category_ar, "base_price": item.base_price,
             "available": None if branch is None else branch in item.available_at,
         }
+
+
+def handoff_summary(tools: Tools) -> str:
+    """Short text for the human who takes over, calculated from the state (not written by the LLM)."""
+    s, view, zd = tools.state, tools._view(), tools.zd
+    parts = [f"Reason: {s.handoff_reason or '-'}", f"Intent: {s.intent}"]
+    if s.service_type == "delivery":
+        area = zd.zones[s.delivery_location.area_id].name_ar if s.delivery_location else "not given"
+        parts.append(f"Service: delivery to {area}")
+    elif s.service_type == "pickup":
+        parts.append(f"Service: pickup from {s.pickup_branch or 'not chosen'}")
+    if s.customer_name:
+        parts.append(f"Name: {s.customer_name}")
+    if view.lines:
+        cart = ", ".join(f"{lv.quantity} × {lv.name_ar}" for lv in view.lines)
+        parts.append(f"Cart: {cart} (total {view.total} SAR)")
+    parts.append(f"Order: {s.status}" + (f", ID {s.order_id}" if s.order_id else ""))
+    if s.complaint:
+        c = s.complaint
+        parts.append(f"Complaint {c.ticket_id}: {c.details}"
+                     + (f" (order {c.order_ref})" if c.order_ref else "")
+                     + (f" (branch {c.branch})" if c.branch else ""))
+    if s.caller_phone:
+        parts.append(f"Caller: {s.caller_phone}")
+    return "\n".join(parts)

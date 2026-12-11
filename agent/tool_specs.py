@@ -89,6 +89,23 @@ DESCRIPTIONS: dict[str, tuple[str, dict[str, str]]] = {
         "Cancel the order. Only if the caller clearly asks to cancel.",
         {},
     ),
+    "log_complaint": (
+        "Record a complaint and get a ticket ID. Keeps the cart. Logging again returns the same ticket.",
+        {"details": "What happened, briefly, in the caller's words",
+         "order_id": "Past order ID if the caller gave one (optional)",
+         "branch": "Branch id if known (optional)"},
+    ),
+    "request_human": (
+        "Transfer the call to a human colleague. Always allowed. Returns a summary for the human.",
+        {"reason": "Why, briefly (e.g. 'caller asked', 'allergy question', 'angry about late order')"},
+    ),
+    "send_whatsapp": (
+        "Send a WhatsApp message to the caller. The text is built from the order; each event is "
+        "sent once. Say it was sent only if ok=true.",
+        {"event": "'order_confirmed' (after confirm_order), 'location_pin' (delivery: link to "
+                  "share the exact location), 'pickup_details' (confirmed pickup: branch address "
+                  "and ready time), 'complaint_ticket' (after log_complaint)"},
+    ),
 }
 
 

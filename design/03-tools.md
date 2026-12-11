@@ -34,9 +34,10 @@ Every tool returns: ok, error, data, state summary, next_needed.
 - Both set intent unknown -> info (call metadata, no new version) and leave an order's intent alone
 
 ## Support
-- log_complaint(details, order_id?, branch?) -> ticket ID
-- request_human(reason) -> summary for the human
-- send_whatsapp(event, data) -> mock outbox
+- log_complaint(details, order_id?, branch?) -> ticket ID ("C" + 5 digits). One per call: again = same ticket. Keeps the cart; intent becomes complaint only if they weren't ordering
+- request_human(reason) -> summary for the human. Never refused, in any status. The summary is built by code from the state (reason, intent, service, cart, order, complaint, caller)
+- send_whatsapp(event) -> mock outbox. Events: order_confirmed, location_pin, pickup_details, complaint_ticket. The text is built by code from the state, so the design's `data` argument was dropped (the LLM can't put prices or IDs in a message). Once per event; a failure is reported and can be retried
+- None of these change the order version
 
 ## 🔸 Open decisions
 - [ ] Quantity limit per line (1-20?)

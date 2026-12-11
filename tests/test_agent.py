@@ -91,7 +91,7 @@ def tool_outputs(request):
 def test_every_public_tool_has_a_spec():
     names = [spec["name"] for spec in build_tool_specs()]
     assert sorted(names) == sorted(public_tool_names())
-    assert len(names) == 15
+    assert len(names) == 18
 
 
 def test_add_item_spec_matches_signature():

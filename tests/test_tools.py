@@ -6,7 +6,8 @@ import pytest
 
 from restaurant.clock import fixed_clock
 from restaurant.menu import load_menu
-from restaurant.tools import Tools
+from restaurant.outbox import Outbox
+from restaurant.tools import Tools, handoff_summary
 from restaurant.zones import load_zones
 
 NOON = fixed_clock("12:00")  # all branches open, so tests don't depend on the real time
@@ -468,7 +469,7 @@ def test_confirm_twice_gives_same_order_id(tools):
     assert first["data"]["order_id"] == second["data"]["order_id"]
     assert len(first["data"]["order_id"]) == 6
     assert second["data"]["already_confirmed"] is True
-    assert first["next_needed"] == "give_order_id_and_close"
+    assert first["next_needed"] == "send_order_whatsapp"
 
 
 def test_confirmed_order_cannot_change(tools):
@@ -577,3 +578,164 @@ def test_closed_branch_blocks_confirm(menu, zd):
     assert result["data"]["blockers"] == ["ruh_narjis is closed now (03:00); hours 06:00-01:00"]
     assert result["next_needed"] == "fix_problems"
     assert tools.confirm_order()["ok"] is False
+
+
+# ======================================================================================
+# Complaints, human handoff, WhatsApp
+# ======================================================================================
+
+def confirmed_delivery(tools):
+    ready_delivery(tools)
+    tools.get_order_summary()
+    tools.confirm_order()
+    return tools
+
+
+def test_complaint_gives_ticket_and_changes_no_order(tools):
+    result = tools.log_complaint("الطلب أمس وصل بارد", order_id="482913", branch="ruh_narjis")
+    assert result["ok"]
+    ticket = result["data"]["ticket_id"]
+    assert ticket.startswith("C") and len(ticket) == 6
+    assert tools.state.intent == "complaint" and tools.state.version == 0
+    assert tools.state.complaint.order_ref == "482913"
+    assert result["next_needed"] == "send_complaint_whatsapp"
+
+
+def test_complaint_logged_once(tools):
+    first = tools.log_complaint("تأخر الطلب")["data"]["ticket_id"]
+    second = tools.log_complaint("شي ثاني")
+    assert second["data"] == {"ticket_id": first, "already_logged": True}
+    assert tools.state.complaint.details == "تأخر الطلب"
+
+
+@pytest.mark.parametrize("details, branch, error", [
+    ("  ", "", "details are empty"),
+    ("x" * 501, "", "longer than 500"),
+    ("بارد", "ruh_nowhere", "unknown branch"),
+])
+def test_complaint_validation(tools, details, branch, error):
+    result = tools.log_complaint(details, branch=branch)
+    assert result["ok"] is False and error in result["error"]
+    assert tools.state.complaint is None
+
+
+def test_complaint_mid_order_keeps_cart_and_step(tools):
+    ready_delivery(tools)
+    result = tools.log_complaint("المندوب المرة الماضية كان متأخر")
+    assert tools.state.intent == "order" and len(tools.state.lines) == 1
+    assert result["next_needed"] == "read_back_order"  # back to the order
+
+
+def test_complaint_caller_then_orders(tools):
+    tools.log_complaint("تأخر الطلب")
+    tools.set_service_type("pickup")
+    assert tools.state.intent == "order"  # not stuck on finish_complaint
+
+
+def test_request_human_never_refused(tools):
+    confirmed_delivery(tools)
+    result = tools.request_human("caller wants to change the address")
+    assert result["ok"]
+    assert result["next_needed"] == "hand_off"
+    summary = result["data"]["summary_for_human"]
+    assert "Reason: caller wants to change the address" in summary
+    assert "delivery to النرجس" in summary and "1 × شكشوكة" in summary
+    assert f"ID {tools.state.order_id}" in summary
+    tools.cancel_order()  # refused for a confirmed order...
+    assert tools.request_human()["ok"]  # ...but the human is never refused
+
+
+def test_request_human_keeps_first_reason(tools):
+    tools.request_human()
+    tools.request_human("second")
+    assert tools.state.handoff_reason == "caller asked for a human"
+
+
+def test_handoff_summary_with_complaint(tools):
+    tools.state.caller_phone = "+966500000001"
+    tools.log_complaint("الطلب بارد", order_id="111222")
+    tools.request_human("angry")
+    summary = handoff_summary(tools)
+    assert "Intent: complaint" in summary and "(order 111222)" in summary
+    assert "Caller: +966500000001" in summary
+
+
+@pytest.fixture
+def phone_tools(menu, zd, tmp_path):
+    tools = Tools(menu, zd, clock=NOON, outbox=Outbox(tmp_path / "outbox.jsonl"))
+    tools.state.caller_phone = "+966500000001"
+    return tools
+
+
+def test_whatsapp_order_confirmed_sent_once(phone_tools):
+    confirmed_delivery(phone_tools)
+    result = phone_tools.send_whatsapp("order_confirmed")
+    assert result["ok"] and result["data"] == {"sent": True, "already_sent": False}
+    assert result["next_needed"] == "give_order_id_and_close"
+    again = phone_tools.send_whatsapp("order_confirmed")
+    assert again["ok"] and again["data"]["already_sent"] is True
+    messages = phone_tools.outbox.messages
+    assert len(messages) == 1
+    text = messages[0]["text"]
+    assert phone_tools.state.order_id in text and "المجموع: 49 ريال" in text  # 39 + 10
+    lines = phone_tools.outbox.path.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1 and '"event": "order_confirmed"' in lines[0]
+
+
+def test_whatsapp_order_confirmed_needs_confirmed_order(phone_tools):
+    ready_delivery(phone_tools)
+    result = phone_tools.send_whatsapp("order_confirmed")
+    assert result["ok"] is False and "not confirmed" in result["error"]
+    assert phone_tools.outbox.messages == [] and phone_tools.state.whatsapp_sent == []
+
+
+def test_whatsapp_location_pin_only_for_delivery(phone_tools):
+    phone_tools.set_service_type("pickup")
+    assert phone_tools.send_whatsapp("location_pin")["ok"] is False
+    phone_tools.set_service_type("delivery")
+    phone_tools.set_delivery_location(area="النرجس")
+    assert phone_tools.send_whatsapp("location_pin")["ok"]
+    assert "share-location" in phone_tools.outbox.messages[0]["text"]
+
+
+def test_whatsapp_pickup_details(phone_tools):
+    phone_tools.set_service_type("pickup")
+    phone_tools.set_pickup_branch("ruh_narjis")
+    phone_tools.set_customer_name("زهراء")
+    phone_tools.add_item(SHAKSHUKA, 1, SHAKSHUKA_SIMPLE)
+    phone_tools.finish_ordering()
+    assert phone_tools.send_whatsapp("pickup_details")["ok"] is False  # not confirmed yet
+    phone_tools.get_order_summary()
+    phone_tools.confirm_order()
+    assert phone_tools.send_whatsapp("pickup_details")["ok"]
+    assert "طريق أنس بن مالك" in phone_tools.outbox.messages[0]["text"]
+
+
+def test_whatsapp_complaint_ticket(phone_tools):
+    assert phone_tools.send_whatsapp("complaint_ticket")["ok"] is False
+    ticket = phone_tools.log_complaint("بارد")["data"]["ticket_id"]
+    result = phone_tools.send_whatsapp("complaint_ticket")
+    assert result["ok"] and ticket in phone_tools.outbox.messages[0]["text"]
+    assert result["next_needed"] == "finish_complaint"
+
+
+def test_whatsapp_unknown_event_and_no_phone(tools):
+    assert "choose one of" in tools.send_whatsapp("promo")["error"]
+    confirmed_delivery(tools)
+    result = tools.send_whatsapp("order_confirmed")  # tools fixture has no caller number
+    assert result["ok"] is False and "read the details aloud" in result["error"]
+
+
+class BrokenOutbox(Outbox):
+    def send(self, to, event, text):
+        raise OSError("disk full")
+
+
+def test_whatsapp_failure_is_reported_and_order_stays_confirmed(menu, zd):
+    tools = Tools(menu, zd, clock=NOON, outbox=BrokenOutbox())
+    tools.state.caller_phone = "+966500000001"
+    confirmed_delivery(tools)
+    result = tools.send_whatsapp("order_confirmed")
+    assert result["ok"] is False and "disk full" in result["error"]
+    assert tools.state.whatsapp_sent == []  # can be retried
+    assert tools.state.status == "confirmed"  # the order never depends on WhatsApp

@@ -37,14 +37,18 @@ def test_handoff_wins_over_everything(menu, zd):
     assert step(ready_delivery(handoff_requested=True, intent="complaint"), menu, zd) == "hand_off"
 
 
-def test_complaint(menu, zd):
-    assert step(ready_delivery(intent="complaint"), menu, zd) == "finish_complaint"
+def test_complaint_sends_ticket_then_finishes(menu, zd):
+    assert step(ready_delivery(intent="complaint"), menu, zd) == "send_complaint_whatsapp"
+    sent = ready_delivery(intent="complaint", whatsapp_sent=["complaint_ticket"])
+    assert step(sent, menu, zd) == "finish_complaint"
 
 
 def test_cancelled_and_confirmed(menu, zd):
     assert step(ready_delivery(status="cancelled"), menu, zd) == "close_cancelled"
-    assert step(ready_delivery(status="confirmed", read_back_version=3, order_id="1234"),
-                menu, zd) == "give_order_id_and_close"
+    confirmed = ready_delivery(status="confirmed", read_back_version=3, order_id="1234")
+    assert step(confirmed, menu, zd) == "send_order_whatsapp"
+    confirmed.whatsapp_sent.append("order_confirmed")
+    assert step(confirmed, menu, zd) == "give_order_id_and_close"
 
 
 def test_new_call_asks_what_they_need(menu, zd):
