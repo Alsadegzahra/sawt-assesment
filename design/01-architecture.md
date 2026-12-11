@@ -24,8 +24,14 @@ Compare: correct final state? natural? amount of code? easy to debug?
 | Required options, min/max | Wording replies in Saudi Arabic |
 | Order ID, duplicate prevention | Questions and small talk |
 
+## Decision (Fri 11 Dec): Hybrid, Graph spike skipped
+The Hybrid spike passed the full test against the real API (Shakshuka flagged at Olaya, fee 0 after the switch, read-back before confirm, every spoken price from tools, one order ID).
+Non-linear journeys (switching delivery to pickup, removing items, changing mind after the read-back) are handled because the next step is recalculated from state after every tool call; nothing assumes a fixed order.
+A graph would need extra edges for every jump back, and the 2.5h spike is better spent on the remaining features and voice.
+What we keep from the graph idea: the next step is deterministic code (`next_step.py`), not the LLM's choice.
+
 ## 🔸 Open decisions
-- [ ] Final choice: Hybrid or Graph (after the spike)
+- [x] Final choice: Hybrid (Graph spike skipped, see above)
 
 ## My notes
 

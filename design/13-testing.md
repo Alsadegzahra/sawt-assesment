@@ -26,6 +26,7 @@ Pass = final state matches expected AND no invented prices AND confirm only afte
 - Digits: ٢ vs 2, "ثنتين" vs "اثنين"
 - Code-switching: "أبي large meal بدون صوص"
 - Short answers: "إيه", "لا", "تمام"
+  - Test case: after "تبي شي ثاني؟", the caller says "لا، خلها استلام من فرع العليا". Expected: switch to pickup, do NOT call `finish_ordering`, ask "anything else?" again later. "بس كذا" / "لا شكرًا" / "خلاص" → `finish_ordering`.
 - Corrections and interruptions: "لا لا، قصدي…"
 - TTS: menu items, prices, quantities, addresses, order IDs, short codes
 
@@ -43,6 +44,9 @@ Same LLM (OpenAI) in both; compare voice layers only. Include national address c
 | Key info correct /10 | | |
 | TTS pronunciation /10 | | |
 | TTS naturalness (1-5) | | |
+
+## Known findings
+- Fri 11 Dec, Hybrid spike (log `logs/20261211-155716-scenario.jsonl`, turn 4): after "تبي شي ثاني؟" the caller said "لا، خلها استلام من فرع العليا". The model read "لا" as "nothing else" and called `finish_ordering`. Harmless (a new dish resets it; the read-back still happens), but wrong. Fix: prompt rule now says `finish_ordering` only on a clear end ("بس كذا", "لا شكرًا", "خلاص"), not on a "لا" that starts a correction. Re-check in the scripted conversations.
 
 ## My notes
 

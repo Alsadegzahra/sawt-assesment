@@ -28,6 +28,8 @@ def next_step(state: OrderState, view: OrderView) -> str:
         return "help_them_order"
     if view.problems:  # unavailable item, missing option, below minimum
         return "fix_problems"
+    if not state.ordering_done:  # "anything else?" before the read-back
+        return "ask_anything_else"
     if state.service_type == "pickup" and not state.customer_name:
         return "ask_pickup_name"
     if state.read_back_version != state.version:

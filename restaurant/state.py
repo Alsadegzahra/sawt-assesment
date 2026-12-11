@@ -52,6 +52,7 @@ class OrderState:
     # Cart
     lines: list[CartLine] = field(default_factory=list)
     next_line_id: int = 1  # never reused, so "line 2" always means the same line
+    ordering_done: bool = False  # caller said they want nothing else; a new item resets it
     # Confirmation
     version: int = 0
     read_back_version: int | None = None

@@ -88,7 +88,7 @@ def tool_outputs(request):
 def test_every_public_tool_has_a_spec():
     names = [spec["name"] for spec in build_tool_specs()]
     assert sorted(names) == sorted(public_tool_names())
-    assert len(names) == 12
+    assert len(names) == 13
 
 
 def test_add_item_spec_matches_signature():
@@ -119,7 +119,8 @@ def test_state_block_with_order(menu, zd):
     assert "line 1: 2 × شكشوكة" in block and "خبز أسمر" in block
     assert "39 SAR each · 78 SAR" in block
     assert "total 88 SAR" in block
-    assert block.endswith("NEXT NEEDED: read_back_order")
+    assert "Done ordering: no" in block
+    assert block.endswith("NEXT NEEDED: ask_anything_else")
 
 
 def test_state_block_shows_problems(menu, zd):

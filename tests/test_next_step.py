@@ -23,7 +23,8 @@ def ready_delivery(**fields):
     """A delivery order that is complete except for read-back and confirmation."""
     values = dict(intent="order", service_type="delivery",
                   delivery_location=DeliveryLocation("narjis", "area"),
-                  lines=[CartLine(1, "breakfast_01", 1, SHAKSHUKA_FULL)], version=3)
+                  lines=[CartLine(1, "breakfast_01", 1, SHAKSHUKA_FULL)], ordering_done=True,
+                  version=3)
     values.update(fields)
     return OrderState(**values)
 
@@ -68,6 +69,21 @@ def test_problem_line(menu, zd):
 def test_below_minimum_is_a_problem(menu, zd):
     cheap = CartLine(1, "breakfast_01", 1, {"portion": ["regular"], "bread": ["tamees"]})  # 22
     assert step(ready_delivery(lines=[cheap]), menu, zd) == "fix_problems"
+
+
+def test_anything_else_before_read_back(menu, zd):
+    assert step(ready_delivery(ordering_done=False), menu, zd) == "ask_anything_else"
+
+
+def test_problems_before_anything_else(menu, zd):
+    state = ready_delivery(ordering_done=False, delivery_location=DeliveryLocation("olaya", "area"))
+    assert step(state, menu, zd) == "fix_problems"
+
+
+def test_anything_else_before_pickup_name(menu, zd):
+    state = ready_delivery(ordering_done=False, service_type="pickup", delivery_location=None,
+                           pickup_branch="ruh_narjis")
+    assert step(state, menu, zd) == "ask_anything_else"
 
 
 def test_pickup_name_before_read_back(menu, zd):

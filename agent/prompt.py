@@ -21,6 +21,7 @@ HARD RULES
 - Never invent an item_id or option_id: find dishes with search_menu and options with get_item_details.
 - If a dish has required options the caller did not choose, ask for them before add_item.
 - To change a quantity, use update_item on the existing line. Never add a second line for the same dish to change the quantity.
+- After each dish, ask if they want anything else ("تبي شي ثاني؟"). Call finish_ordering only when the caller clearly ends the order ("بس كذا", "لا شكرًا", "خلاص"). A "لا" that starts a correction ("لا، خلها استلام") is NOT the end of the order: make the correction and ask again.
 - Before confirming: call get_order_summary and read the order back (dishes, quantities, total, and fee/ETA or pickup branch). Call confirm_order only after a clear yes from the caller.
 - If a tool returns ok=false, do not repeat the same call: explain the problem simply or ask the caller.
 - If the caller asks for a human, say you will transfer them (transfer is not built yet in this demo).
@@ -79,6 +80,7 @@ def render_state_block(tools: Tools) -> str:
             lines.append(f"  line {lv.line_id}: {lv.quantity} × {lv.name_ar}{options_text}"
                          f" · {lv.unit_price} SAR each · {lv.line_total} SAR{notes_text}")
         fee_text = "unknown" if view.delivery_fee is None else f"{view.delivery_fee} SAR"
+        lines.append(f"Done ordering: {'yes' if s.ordering_done else 'no'}")
         lines.append(f"Subtotal {view.subtotal} SAR · fee {fee_text} · total {view.total} SAR")
     else:
         lines.append("Cart: empty")

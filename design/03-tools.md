@@ -23,6 +23,7 @@ Every tool returns: ok, error, data, state summary, next_needed.
 - remove_item(line_id)
 
 ## Finishing
+- finish_ordering(): caller wants nothing else; needs a non-empty cart; no new version
 - get_order_summary(): fresh prices, fee, total, problems; saves read_back_version
 - confirm_order(): only if service/location complete, cart valid, minimum met, read back at current version; order_id created once
 - cancel_order()

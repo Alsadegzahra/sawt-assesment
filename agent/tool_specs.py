@@ -62,6 +62,11 @@ DESCRIPTIONS: dict[str, tuple[str, dict[str, str]]] = {
         "Remove a cart line.",
         {"line_id": "line_id from the CURRENT STATE"},
     ),
+    "finish_ordering": (
+        "The caller wants nothing more (e.g. 'لا بس كذا', 'خلاص'). Call it before the read-back. "
+        "Adding a new dish later resets it.",
+        {},
+    ),
     "get_order_summary": (
         "Read-back: fresh totals and anything that blocks confirming. Read the order back to the "
         "caller from this result before asking them to confirm.",

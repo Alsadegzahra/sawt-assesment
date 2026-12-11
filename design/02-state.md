@@ -20,6 +20,7 @@ Store facts the caller gives. Calculate everything else fresh, every time. Calcu
 **Cart lines**
 - line_id, item_id, quantity, options, notes
 - next_line_id: line ids are never reused, so "line 2" always means the same line
+- ordering_done: caller said they want nothing else (set by finish_ordering, reset by add_item); not a version change
 - 🧮 unit price, line total, available_at_branch, missing_required_options
 
 **Confirmation**

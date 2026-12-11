@@ -244,6 +244,7 @@ def ready_delivery(tools):
     tools.set_service_type("delivery")
     tools.set_delivery_location(area="النرجس")
     tools.add_item(SHAKSHUKA, 1, SHAKSHUKA_FULL)
+    tools.finish_ordering()
     return tools
 
 
@@ -355,6 +356,56 @@ def test_remove_item(tools):
     assert tools.state.version == 4
 
 
+# --- finish_ordering ("anything else?") ------------------------------------------------------
+
+def test_after_adding_a_dish_ask_anything_else(tools):
+    tools.set_service_type("delivery")
+    tools.set_delivery_location(area="النرجس")
+    result = tools.add_item(SHAKSHUKA, 1, SHAKSHUKA_FULL)
+    assert result["next_needed"] == "ask_anything_else"
+    summary = tools.get_order_summary()  # e.g. "كم المجموع؟" mid-order: not a read-back
+    assert summary["data"]["blockers"] == ["caller has not said they are done ordering"]
+    assert tools.state.read_back_version is None
+
+
+def test_finish_ordering_then_read_back(tools):
+    ready_delivery(tools)
+    assert tools.state.ordering_done
+    assert tools.state.version == 3  # saying "that's all" is not a change to the order
+    assert tools.finish_ordering()["next_needed"] == "read_back_order"
+
+
+def test_finish_ordering_with_empty_cart_refused(tools):
+    tools.set_service_type("delivery")
+    result = tools.finish_ordering()
+    assert result["ok"] is False and result["error"] == "cart is empty"
+    assert tools.state.ordering_done is False
+
+
+def test_change_after_read_back_reads_back_again(tools):
+    ready_delivery(tools)
+    tools.get_order_summary()
+    result = tools.update_item(1, quantity=2)
+    assert result["next_needed"] == "read_back_order"  # no new "anything else?"
+    result = tools.remove_item(1)
+    assert result["next_needed"] == "help_them_order"  # empty cart wins
+
+
+def test_new_item_after_read_back_asks_anything_else_again(tools):
+    ready_delivery(tools)
+    tools.get_order_summary()
+    result = tools.add_item(SHAKSHUKA, 1, SHAKSHUKA_SIMPLE)
+    assert result["next_needed"] == "ask_anything_else"
+    assert tools.confirm_order()["ok"] is False
+
+
+def test_finish_ordering_refused_after_confirm(tools):
+    ready_delivery(tools)
+    tools.get_order_summary()
+    tools.confirm_order()
+    assert tools.finish_ordering()["ok"] is False
+
+
 # --- get_order_summary --------------------------------------------------------------------
 
 def test_summary_of_incomplete_order_is_not_a_read_back(tools):
@@ -370,6 +421,7 @@ def test_summary_below_minimum_is_not_ready(tools):
     tools.set_service_type("delivery")
     tools.set_delivery_location(area="النرجس")
     tools.add_item(SHAKSHUKA, 1, SHAKSHUKA_SIMPLE)  # 22 < 30
+    tools.finish_ordering()
     result = tools.get_order_summary()
     assert result["data"]["blockers"] == ["delivery minimum is 30 SAR, subtotal is 22 SAR"]
     assert tools.state.read_back_version is None
@@ -432,6 +484,7 @@ def test_pickup_needs_name_before_read_back_and_confirm(tools):
     tools.set_service_type("pickup")
     tools.set_pickup_branch("ruh_narjis")
     tools.add_item(SHAKSHUKA, 1, SHAKSHUKA_SIMPLE)  # 22: no minimum for pickup
+    tools.finish_ordering()
     result = tools.get_order_summary()
     assert result["data"]["blockers"] == ["customer name missing (needed for pickup)"]
     assert result["next_needed"] == "ask_pickup_name"

@@ -169,6 +169,7 @@ class Tools:
             return self._fail(error)
         self.state.lines.append(line)
         self.state.next_line_id += 1
+        self.state.ordering_done = False  # a new dish: ask "anything else?" again
         self._changed()
         return self._result(data={"line_id": line.line_id})
 
@@ -206,6 +207,15 @@ class Tools:
         return self._result()
 
     # --- finishing ----------------------------------------------------------------------
+
+    def finish_ordering(self) -> dict:
+        """The caller wants nothing else. Not a change to the order, so no new version."""
+        if error := self._closed_error():
+            return self._fail(error)
+        if not self.state.lines:
+            return self._fail("cart is empty")
+        self.state.ordering_done = True
+        return self._result()
 
     def get_order_summary(self) -> dict:
         """The read-back. Saves read_back_version only if the order could be confirmed."""
@@ -278,6 +288,8 @@ class Tools:
             blockers.append("customer name missing (needed for pickup)")
         if not s.lines:
             blockers.append("cart is empty")
+        elif not s.ordering_done:
+            blockers.append("caller has not said they are done ordering")
         blockers.extend(view.problems)
         return blockers
 
@@ -318,6 +330,7 @@ class Tools:
             "read_back_version": s.read_back_version,
             "status": s.status,
             "order_id": s.order_id,
+            "ordering_done": s.ordering_done,
         }
         return {"ok": ok, "error": error, "data": data or {}, "summary": summary,
                 "next_needed": next_step(s, view)}

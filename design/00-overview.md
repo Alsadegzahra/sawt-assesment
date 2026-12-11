@@ -44,6 +44,8 @@ Pipeline: Arabic audio -> STT -> agent and tools -> TTS -> Arabic audio.
 | Fri 11 Dec | LLM: OpenAI, provider kept switchable | Most examples; Claude can be compared later |
 | Fri 11 Dec | Compare ElevenLabs vs Azure for STT and TTS | Pick per layer from evidence, not opinion |
 | Fri 11 Dec | Skip Azure; compare ElevenLabs vs OpenAI | Azure signup blocked; same evidence with keys we have |
+| Fri 11 Dec | Hybrid chosen; Graph spike skipped | Hybrid passed the spike and handles non-linear journeys (next step recalculated from state); time better spent on features and voice |
+| Fri 11 Dec | Ask "anything else?" before the read-back | Spike read the whole order back after every dish; `finish_ordering` tool marks the caller is done |
 | | | |
 
 ## My notes
