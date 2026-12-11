@@ -228,3 +228,227 @@ def test_change_tools_refuse_when_closed(tools, status):
         assert_refused(tools, result, 1)
         assert status in result["error"]
     assert tools.search_menu("شاورما")["ok"]  # read-only tools still work
+
+
+# ======================================================================================
+# Part 2: cart and finishing tools
+# ======================================================================================
+
+SHAKSHUKA = "breakfast_01"
+SHAKSHUKA_FULL = {"portion": ["large"], "bread": ["brown"], "extras": ["cheese", "honey"]}  # 39
+SHAKSHUKA_SIMPLE = {"portion": ["regular"], "bread": ["tamees"]}  # 22
+
+
+def ready_delivery(tools):
+    """Delivery to Narjis with one 39 SAR Shakshuka: ready to read back."""
+    tools.set_service_type("delivery")
+    tools.set_delivery_location(area="النرجس")
+    tools.add_item(SHAKSHUKA, 1, SHAKSHUKA_FULL)
+    return tools
+
+
+# --- add_item ---------------------------------------------------------------------------
+
+def test_add_item_price_and_line_id(tools):
+    tools.set_service_type("delivery")
+    tools.set_delivery_location(area="النرجس")
+    result = tools.add_item(SHAKSHUKA, 2, SHAKSHUKA_FULL, notes=" بدون ملح ")
+    assert result["ok"]
+    assert result["data"]["line_id"] == 1
+    line = result["summary"]["lines"][0]
+    assert (line["unit_price"], line["line_total"], line["notes"]) == (39, 78, "بدون ملح")
+    assert result["summary"]["total"] == 78 + 10
+    assert tools.state.version == 3
+
+
+@pytest.mark.parametrize("quantity", [0, 21, -1, "2", 1.5, True])
+def test_bad_quantity_refused(tools, quantity):
+    assert_refused(tools, tools.add_item(SHAKSHUKA, quantity, SHAKSHUKA_SIMPLE), 0)
+    assert tools.state.lines == []
+
+
+def test_missing_required_option_refused(tools):
+    result = tools.add_item(SHAKSHUKA, 1, {"portion": ["large"]})
+    assert_refused(tools, result, 0)
+    assert "'bread' is required" in result["error"]
+
+
+def test_too_many_extras_refused(tools):
+    options = {**SHAKSHUKA_SIMPLE, "extras": ["cheese", "honey", "cream", "eggs"]}
+    result = tools.add_item(SHAKSHUKA, 1, options)
+    assert_refused(tools, result, 0)
+    assert "at most 3" in result["error"]
+
+
+def test_unknown_item_and_bad_options_shape_refused(tools):
+    assert_refused(tools, tools.add_item("breakfast_99", 1, {}), 0)
+    assert_refused(tools, tools.add_item(SHAKSHUKA, 1, {"portion": "large"}), 0)
+
+
+def test_unavailable_at_branch_refused(tools):
+    tools.set_service_type("pickup")
+    tools.set_pickup_branch("ruh_olaya")
+    result = tools.add_item(SHAKSHUKA, 1, SHAKSHUKA_SIMPLE)
+    assert_refused(tools, result, 2)
+    assert "not available at ruh_olaya" in result["error"]
+
+
+def test_add_before_branch_known_then_flagged_after_location(tools):
+    assert tools.add_item(SHAKSHUKA, 1, SHAKSHUKA_FULL)["ok"]  # no branch yet: allowed
+    tools.set_service_type("delivery")
+    result = tools.set_delivery_location(area="العليا")
+    assert result["summary"]["problems"] == ["line 1: شكشوكة is not available at ruh_olaya"]
+    assert result["next_needed"] == "fix_problems"
+
+
+def test_switch_narjis_to_olaya_flags_shakshuka(tools):
+    ready_delivery(tools)
+    result = tools.set_delivery_location(area="العليا")
+    assert result["summary"]["lines"][0]["available"] is False
+    assert result["next_needed"] == "fix_problems"
+    assert tools.remove_item(1)["next_needed"] == "help_them_order"
+
+
+def test_line_ids_are_never_reused(tools):
+    tools.add_item(SHAKSHUKA, 1, SHAKSHUKA_SIMPLE)
+    tools.add_item(SHAKSHUKA, 1, SHAKSHUKA_FULL)
+    tools.remove_item(2)
+    assert tools.add_item(SHAKSHUKA, 1, SHAKSHUKA_SIMPLE)["data"]["line_id"] == 3
+
+
+# --- update_item and remove_item ----------------------------------------------------------
+
+def test_update_quantity(tools):
+    ready_delivery(tools)
+    result = tools.update_item(1, quantity=3)
+    assert result["ok"]
+    assert result["summary"]["subtotal"] == 117
+    assert tools.state.lines[0].options == SHAKSHUKA_FULL  # untouched
+    assert tools.state.version == 4
+
+
+def test_update_options_replaces_the_choice(tools):
+    ready_delivery(tools)
+    result = tools.update_item(1, options=SHAKSHUKA_SIMPLE)
+    assert result["summary"]["lines"][0]["unit_price"] == 22
+
+
+def test_update_with_bad_values_refused(tools):
+    ready_delivery(tools)
+    assert_refused(tools, tools.update_item(1, quantity=0), 3)
+    assert_refused(tools, tools.update_item(1, options={"portion": ["large"]}), 3)
+    assert_refused(tools, tools.update_item(9, quantity=2), 3)
+    assert tools.state.lines[0].quantity == 1
+
+
+def test_update_with_same_values_is_not_a_change(tools):
+    ready_delivery(tools)
+    assert tools.update_item(1, quantity=1)["ok"]
+    assert tools.state.version == 3
+
+
+def test_remove_item(tools):
+    ready_delivery(tools)
+    assert_refused(tools, tools.remove_item(9), 3)
+    assert tools.remove_item(1)["ok"]
+    assert tools.state.lines == []
+    assert tools.state.version == 4
+
+
+# --- get_order_summary --------------------------------------------------------------------
+
+def test_summary_of_incomplete_order_is_not_a_read_back(tools):
+    tools.set_service_type("delivery")
+    result = tools.get_order_summary()
+    assert result["data"]["ready_to_confirm"] is False
+    assert result["data"]["blockers"] == ["delivery location missing", "cart is empty"]
+    assert tools.state.read_back_version is None
+    assert tools.state.status == "draft"
+
+
+def test_summary_below_minimum_is_not_ready(tools):
+    tools.set_service_type("delivery")
+    tools.set_delivery_location(area="النرجس")
+    tools.add_item(SHAKSHUKA, 1, SHAKSHUKA_SIMPLE)  # 22 < 30
+    result = tools.get_order_summary()
+    assert result["data"]["blockers"] == ["delivery minimum is 30 SAR, subtotal is 22 SAR"]
+    assert tools.state.read_back_version is None
+
+
+def test_summary_of_ready_order_saves_read_back(tools):
+    ready_delivery(tools)
+    result = tools.get_order_summary()
+    assert result["data"] == {"ready_to_confirm": True, "blockers": []}
+    assert tools.state.read_back_version == tools.state.version == 3
+    assert tools.state.status == "read_back"
+    assert result["next_needed"] == "ask_confirmation"
+    assert tools.state.version == 3  # reading back is not a change
+
+
+# --- confirm_order --------------------------------------------------------------------------
+
+def test_confirm_without_read_back_refused(tools):
+    ready_delivery(tools)
+    result = tools.confirm_order()
+    assert result["ok"] is False and "read it back" in result["error"]
+    assert tools.state.order_id is None
+
+
+def test_change_after_read_back_needs_new_read_back(tools):
+    ready_delivery(tools)
+    tools.get_order_summary()
+    tools.update_item(1, quantity=2)  # caller changes their mind after hearing the total
+    assert tools.state.status == "draft"
+    assert tools.confirm_order()["ok"] is False
+    tools.get_order_summary()
+    assert tools.confirm_order()["ok"]
+
+
+def test_confirm_twice_gives_same_order_id(tools):
+    ready_delivery(tools)
+    tools.get_order_summary()
+    first = tools.confirm_order()
+    second = tools.confirm_order()
+    assert first["ok"] and second["ok"]
+    assert first["data"]["order_id"] == second["data"]["order_id"]
+    assert len(first["data"]["order_id"]) == 6
+    assert second["data"]["already_confirmed"] is True
+    assert first["next_needed"] == "give_order_id_and_close"
+
+
+def test_confirmed_order_cannot_change(tools):
+    ready_delivery(tools)
+    tools.get_order_summary()
+    tools.confirm_order()
+    version = tools.state.version
+    assert_refused(tools, tools.add_item(SHAKSHUKA, 1, SHAKSHUKA_SIMPLE), version)
+    assert_refused(tools, tools.update_item(1, quantity=2), version)
+    assert_refused(tools, tools.remove_item(1), version)
+    assert_refused(tools, tools.cancel_order(), version)
+    assert tools.state.status == "confirmed"
+
+
+def test_pickup_needs_name_before_read_back_and_confirm(tools):
+    tools.set_service_type("pickup")
+    tools.set_pickup_branch("ruh_narjis")
+    tools.add_item(SHAKSHUKA, 1, SHAKSHUKA_SIMPLE)  # 22: no minimum for pickup
+    result = tools.get_order_summary()
+    assert result["data"]["blockers"] == ["customer name missing (needed for pickup)"]
+    assert result["next_needed"] == "ask_pickup_name"
+    tools.set_customer_name("زهراء")
+    result = tools.get_order_summary()
+    assert result["data"]["ready_to_confirm"]
+    assert result["summary"]["total"] == 22  # no fee
+    assert tools.confirm_order()["ok"]
+
+
+# --- cancel_order ----------------------------------------------------------------------------
+
+def test_cancel_keeps_cart_and_blocks_everything(tools):
+    ready_delivery(tools)
+    result = tools.cancel_order()
+    assert result["ok"]
+    assert result["next_needed"] == "close_cancelled"
+    assert len(tools.state.lines) == 1  # kept for the log
+    assert_refused(tools, tools.add_item(SHAKSHUKA, 1, SHAKSHUKA_SIMPLE), 3)
+    assert tools.confirm_order()["ok"] is False

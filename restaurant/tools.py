@@ -12,16 +12,21 @@ tools refuse once the order is confirmed or cancelled; read-only tools always wo
 These are plain methods: a Hybrid agent exposes them to the LLM as function
 calls, a Graph calls them from its nodes. Neither needs anything else.
 """
+import random
 from dataclasses import asdict
 
 from restaurant.menu import Item
 from restaurant.next_step import next_step
 from restaurant.normalize import match_key, normalize
-from restaurant.state import DeliveryLocation, OrderState, calculate, mark_changed
+from restaurant.state import (
+    CartLine, DeliveryLocation, OrderState, OrderView, calculate, mark_changed, option_problems,
+)
 from restaurant.zones import ZoneData, clean_short_code
 
 SEARCH_LIMIT = 5
 MAX_NAME_LENGTH = 40
+MIN_QUANTITY, MAX_QUANTITY = 1, 20
+MAX_NOTES_LENGTH = 200
 
 
 class Tools:
@@ -153,7 +158,128 @@ class Tools:
         ]
         return self._result(data={"item": details})
 
+    # --- cart ------------------------------------------------------------------------
+
+    def add_item(self, item_id: str, quantity: int = 1,
+                 options: dict[str, list[str]] | None = None, notes: str = "") -> dict:
+        if error := self._closed_error():
+            return self._fail(error)
+        line = CartLine(self.state.next_line_id, item_id, quantity, options or {}, notes.strip())
+        if error := self._line_error(line):
+            return self._fail(error)
+        self.state.lines.append(line)
+        self.state.next_line_id += 1
+        self._changed()
+        return self._result(data={"line_id": line.line_id})
+
+    def update_item(self, line_id: int, quantity: int | None = None,
+                    options: dict[str, list[str]] | None = None, notes: str | None = None) -> dict:
+        """Change a line. Only the values given change; `options` replaces the full choice."""
+        if error := self._closed_error():
+            return self._fail(error)
+        old = self._find_line(line_id)
+        if old is None:
+            return self._fail(f"there is no line {line_id}")
+        new = CartLine(
+            line_id=old.line_id,
+            item_id=old.item_id,
+            quantity=old.quantity if quantity is None else quantity,
+            options=old.options if options is None else options,
+            notes=old.notes if notes is None else notes.strip(),
+        )
+        if error := self._line_error(new):
+            return self._fail(error)
+        if new == old:
+            return self._result()  # nothing to change
+        self.state.lines[self.state.lines.index(old)] = new
+        self._changed()
+        return self._result()
+
+    def remove_item(self, line_id: int) -> dict:
+        if error := self._closed_error():
+            return self._fail(error)
+        line = self._find_line(line_id)
+        if line is None:
+            return self._fail(f"there is no line {line_id}")
+        self.state.lines.remove(line)
+        self._changed()
+        return self._result()
+
+    # --- finishing ----------------------------------------------------------------------
+
+    def get_order_summary(self) -> dict:
+        """The read-back. Saves read_back_version only if the order could be confirmed."""
+        view = calculate(self.state, self.menu, self.zd)
+        blockers = self._confirm_blockers(view)
+        if not blockers and self.state.status == "draft":
+            self.state.read_back_version = self.state.version
+            self.state.status = "read_back"
+        return self._result(data={"ready_to_confirm": not blockers, "blockers": blockers})
+
+    def confirm_order(self) -> dict:
+        s = self.state
+        if s.status == "confirmed":  # confirming twice gives the same order
+            return self._result(data={"order_id": s.order_id, "already_confirmed": True})
+        if s.status == "cancelled":
+            return self._fail("the order is cancelled")
+        blockers = self._confirm_blockers(calculate(s, self.menu, self.zd))
+        if blockers:
+            return self._fail("cannot confirm: " + "; ".join(blockers))
+        if s.read_back_version != s.version:
+            return self._fail("the order changed since it was read back; "
+                              "call get_order_summary and read it back first")
+        if s.order_id is None:  # created once, never replaced
+            s.order_id = str(random.randint(100000, 999999))
+        s.status = "confirmed"
+        return self._result(data={"order_id": s.order_id, "already_confirmed": False})
+
+    def cancel_order(self) -> dict:
+        if self.state.status == "confirmed":
+            return self._fail("the order is already confirmed; hand off to a human to cancel it")
+        self.state.status = "cancelled"  # cart is kept, for the log
+        return self._result()
+
     # --- helpers ------------------------------------------------------------------
+
+    def _find_line(self, line_id: int) -> CartLine | None:
+        return next((line for line in self.state.lines if line.line_id == line_id), None)
+
+    def _line_error(self, line: CartLine) -> str | None:
+        """Everything add_item and update_item check. None = the line is valid."""
+        item = self.menu.get(line.item_id)
+        if item is None:
+            return f"unknown item_id {line.item_id!r}; use search_menu first"
+        # bool is a kind of int in Python, so True would pass as 1 without this check.
+        if type(line.quantity) is not int or not MIN_QUANTITY <= line.quantity <= MAX_QUANTITY:
+            return f"quantity must be a whole number from {MIN_QUANTITY} to {MAX_QUANTITY}"
+        if not isinstance(line.options, dict) or not all(
+                isinstance(chosen, list) for chosen in line.options.values()):
+            return "options must look like {group_id: [option_id, ...]}"
+        if problems := option_problems(item, line.options):
+            return "; ".join(problems)
+        if len(line.notes) > MAX_NOTES_LENGTH:
+            return f"notes are longer than {MAX_NOTES_LENGTH} characters"
+        branch = calculate(self.state, self.menu, self.zd).branch
+        if branch is not None and branch not in item.available_at:
+            return f"{item.name_ar} is not available at {branch}"
+        return None
+
+    def _confirm_blockers(self, view: OrderView) -> list[str]:
+        """Everything that stops a confirm, except the read-back itself."""
+        s = self.state
+        blockers = []
+        if s.service_type == "unknown":
+            blockers.append("delivery or pickup not chosen")
+        if s.service_type == "delivery" and s.delivery_location is None:
+            blockers.append("delivery location missing")
+        if s.service_type == "pickup" and s.pickup_branch is None:
+            blockers.append("pickup branch missing")
+        if s.service_type == "pickup" and not s.customer_name:
+            blockers.append("customer name missing (needed for pickup)")
+        if not s.lines:
+            blockers.append("cart is empty")
+        blockers.extend(view.problems)
+        return blockers
 
     def _closed_error(self) -> str | None:
         if self.state.status in ("confirmed", "cancelled"):
