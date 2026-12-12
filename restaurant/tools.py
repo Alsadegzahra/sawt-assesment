@@ -162,9 +162,7 @@ class Tools:
     # --- menu (read-only) ----------------------------------------------------------
 
     def search_menu(self, query: str) -> dict:
-        """Top matches by how many query words appear in an item's Arabic or English name.
-        The best (first) match also carries its option groups, so the usual case needs no
-        separate get_item_details call (one model round trip less per dish)."""
+        """Top matches by how many query words appear in an item's Arabic or English name."""
         words = [w for w in match_key(query).split() if len(w) >= 2 and not w.isdigit()]
         if not words:
             return self._fail("query is empty")
@@ -180,8 +178,6 @@ class Tools:
         branch = self._view().branch
         matches = [self._item_brief(self.menu[item_id], branch)
                    for _, item_id in scored[:SEARCH_LIMIT]]
-        if matches:
-            matches[0]["option_groups"] = self._option_groups(self.menu[matches[0]["item_id"]])
         return self._result(data={"matches": matches})
 
     def get_item_details(self, item_id: str) -> dict:
@@ -190,7 +186,15 @@ class Tools:
             return self._fail(f"unknown item_id {item_id!r}; use search_menu first")
         branch = self._view().branch
         details = self._item_brief(item, branch)
-        details["option_groups"] = self._option_groups(item)
+        details["option_groups"] = [
+            {
+                "group_id": g.id, "name_ar": g.name_ar, "required": g.required,
+                "min": g.min_select, "max": g.max_select,
+                "options": [{"option_id": o.id, "name_ar": o.name_ar, "name_en": o.name_en,
+                             "price_delta": o.price_delta} for o in g.options.values()],
+            }
+            for g in item.option_groups.values()
+        ]
         return self._result(data={"item": details})
 
     # --- cart ------------------------------------------------------------------------
@@ -468,18 +472,6 @@ class Tools:
         }
         return {"ok": ok, "error": error, "data": data or {}, "summary": summary,
                 "next_needed": next_step(s, view)}
-
-    @staticmethod
-    def _option_groups(item: Item) -> list[dict]:
-        return [
-            {
-                "group_id": g.id, "name_ar": g.name_ar, "required": g.required,
-                "min": g.min_select, "max": g.max_select,
-                "options": [{"option_id": o.id, "name_ar": o.name_ar, "name_en": o.name_en,
-                             "price_delta": o.price_delta} for o in g.options.values()],
-            }
-            for g in item.option_groups.values()
-        ]
 
     @staticmethod
     def _item_brief(item: Item, branch: str | None) -> dict:

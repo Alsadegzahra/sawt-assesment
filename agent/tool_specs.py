@@ -43,13 +43,12 @@ DESCRIPTIONS: dict[str, tuple[str, dict[str, str]]] = {
     ),
     "search_menu": (
         "Find dishes by name (Arabic or English). Returns item_id, base price and availability "
-        "at the current branch. The FIRST match also includes its option groups, so if it is "
-        "the dish the caller means, go straight to add_item.",
+        "at the current branch.",
         {"query": "Only the dish words, e.g. 'شاورما دجاج'"},
     ),
     "get_item_details": (
         "Option groups of a dish: which are required, min/max, and price changes. "
-        "Only needed for a match that is not the first one from search_menu.",
+        "Call it before add_item.",
         {"item_id": "item_id from search_menu"},
     ),
     "add_item": (

@@ -252,20 +252,6 @@ def ready_delivery(tools):
     return tools
 
 
-def test_search_best_match_includes_option_groups(tools):
-    matches = tools.search_menu("شكشوكة")["data"]["matches"]
-    first = matches[0]
-    assert first["item_id"] == "breakfast_01"
-    groups = {g["group_id"]: g for g in first["option_groups"]}
-    assert groups == {g["group_id"]: g for g in tools.get_item_details("breakfast_01")["data"]["item"]["option_groups"]}
-    assert groups["portion"]["required"] and "large" in {o["option_id"] for o in groups["portion"]["options"]}
-    assert all("option_groups" not in m for m in matches[1:])  # only the best match
-
-
-def test_search_no_match_has_no_option_groups(tools):
-    assert tools.search_menu("سوشي")["data"]["matches"] == []
-
-
 # --- add_item ---------------------------------------------------------------------------
 
 def test_add_item_price_and_line_id(tools):
