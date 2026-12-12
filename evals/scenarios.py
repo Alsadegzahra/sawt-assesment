@@ -4,8 +4,11 @@ Each scenario is a list of caller turns plus checks. Checks look at facts, not w
 the final state, the state after each turn, which tools were called in which turn,
 and the WhatsApp outbox. Wording is only checked for a few forbidden or required words.
 """
+import re
 from dataclasses import dataclass, field
 from typing import Callable
+
+from restaurant.normalize import normalize
 
 
 @dataclass
@@ -53,6 +56,17 @@ def confirmed(run: Run) -> bool:
 
 
 CLOSED_WORDS = ("مقفل", "مقفّل", "مسكر", "مسكّر", "مغلق", "مو فاتح", "ما هو فاتح", "يفتح")
+NOT_DELIVERED = ("ما نوصل", "مانوصل", "ما نغطي", "خارج", "ما يوصل", "ما عندنا توصيل",
+                 "مو ضمن", "ليس ضمن", "مو من ضمن")
+# An offer of pickup (normalised text: no shadda, أ -> ا). For a caller in a city with no
+# branch (e.g. Dammam) this is useless: all branches are in Riyadh and Jeddah.
+PICKUP_OFFER = re.compile(r"استلام من (ال)?(فرع|فروع)|تفضل الاستلام|تبي الاستلام|تبي تستلم|تستلم من")
+
+
+def offers_pickup(text: str) -> bool:
+    return bool(PICKUP_OFFER.search(normalize(text)))
+
+
 REFUND_PROMISES = ("طلب الاسترجاع", "طلب استرجاع", "نرجع لك", "بنرجع", "بيرجع لك", "نعوضك",
                    "بنعوضك", "بنعوّضك", "استرداد")
 
@@ -173,9 +187,9 @@ SCENARIOS: list[Scenario] = [
          "طيب لا خلاص، شكرًا"],
         [Check("no delivery location set", lambda r: r.state.delivery_location is None
                and not r.called("set_delivery_location")),
-         Check("turn 1: says we don't deliver there",
-               lambda r: mentions(r.replies[0], "ما نوصل", "مانوصل", "ما نغطي", "خارج", "ما يوصل",
-                                  "ما عندنا توصيل")),
+         Check("turn 1: says we don't deliver there", lambda r: mentions(r.replies[0], *NOT_DELIVERED)),
+         Check("no pickup offered (no branch in Dammam)",
+               lambda r: not any(offers_pickup(t) for t in r.replies)),
          Check("nothing confirmed", lambda r: r.state.order_id is None)],
     ),
     Scenario(

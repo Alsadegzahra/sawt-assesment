@@ -1,4 +1,5 @@
 {
+  "note": "Added after the run: the out_of_zone check missed 'مو ضمن', so its 3 failures are check bugs, not model failures. Fixed afterwards; a no-pickup-offer check was also added afterwards.",
   "model": "gpt-6-luna",
   "results": [
     {
