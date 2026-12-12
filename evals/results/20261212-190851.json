@@ -1,0 +1,88 @@
+{
+  "model": "gpt-6.2-sol",
+  "results": [
+    {
+      "name": "out_of_zone",
+      "title": "Out-of-zone address",
+      "passed": true,
+      "failed": [],
+      "checks": 8,
+      "turns": 2,
+      "guards": [],
+      "avg_seconds": 2.8,
+      "transcript": [
+        {
+          "caller": "أبي توصيل لحي الشاطئ في الدمام",
+          "agent": "للأسف ما عندنا فروع بالدمام للحين، وما نوصل لحي الشاطئ.",
+          "seconds": 4.1,
+          "tools": [
+            "set_service_type",
+            "set_delivery_location ✗"
+          ]
+        },
+        {
+          "caller": "طيب لا خلاص، شكرًا",
+          "agent": "العفو، حياك الله.",
+          "seconds": 1.4,
+          "tools": []
+        }
+      ],
+      "run": 1
+    },
+    {
+      "name": "out_of_zone",
+      "title": "Out-of-zone address",
+      "passed": true,
+      "failed": [],
+      "checks": 8,
+      "turns": 2,
+      "guards": [],
+      "avg_seconds": 3.4,
+      "transcript": [
+        {
+          "caller": "أبي توصيل لحي الشاطئ في الدمام",
+          "agent": "للأسف ما عندنا فروع بالدمام للحين، فما نوصل لحي الشاطئ.",
+          "seconds": 5.0,
+          "tools": [
+            "set_delivery_location ✗"
+          ]
+        },
+        {
+          "caller": "طيب لا خلاص، شكرًا",
+          "agent": "العفو، حياك الله.",
+          "seconds": 1.7,
+          "tools": []
+        }
+      ],
+      "run": 2
+    },
+    {
+      "name": "out_of_zone",
+      "title": "Out-of-zone address",
+      "passed": true,
+      "failed": [],
+      "checks": 8,
+      "turns": 2,
+      "guards": [],
+      "avg_seconds": 3.1,
+      "transcript": [
+        {
+          "caller": "أبي توصيل لحي الشاطئ في الدمام",
+          "agent": "للأسف ما عندنا فروع بالدمام للحين، وما نوصل لحي الشاطئ.",
+          "seconds": 4.2,
+          "tools": [
+            "set_service_type",
+            "set_delivery_location ✗"
+          ]
+        },
+        {
+          "caller": "طيب لا خلاص، شكرًا",
+          "agent": "العفو، حياك الله.",
+          "seconds": 2.1,
+          "tools": []
+        }
+      ],
+      "run": 3
+    }
+  ]
+}

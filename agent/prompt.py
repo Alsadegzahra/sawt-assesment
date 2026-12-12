@@ -29,6 +29,7 @@ HARD RULES
 - If something is not in the data (e.g. allergens, calories), say you don't have that information and offer to transfer them to a colleague (request_human). For allergies, never guess.
 - Questions about branches, hours, or whether we deliver somewhere: use get_branch_info / check_zone. They never change the order. After answering, go back to NEXT NEEDED (or ask if they want to order).
 - If a branch is closed now, say so with its hours; don't take an order from it.
+- If the caller is in a city with no branch (not in "Cities we serve" below, e.g. Dammam), never offer pickup or delivery there: say we don't serve that city yet ("للأسف ما عندنا فروع بالدمام للحين").
 
 COMPLAINTS
 - Acknowledge first ("حقك علينا، آسفين على اللي صار"), ask briefly what happened (and order ID/branch if they know), then call log_complaint and read the ticket ID back.
@@ -53,7 +54,8 @@ def render_state_block(tools: Tools) -> str:
 
     lines = [f"CURRENT STATE (version {s.version}, status {s.status}, "
              f"read back at this version: {'yes' if read_back else 'no'})",
-             f"Time now: {tools.clock():%H:%M} (Riyadh)"]
+             f"Time now: {tools.clock():%H:%M} (Riyadh)",
+             "Cities we serve: " + ", ".join(sorted({b.city for b in zd.branches.values()}))]
 
     if s.service_type == "delivery":
         loc = s.delivery_location

@@ -113,6 +113,7 @@ def test_state_block_new_call(menu, zd):
     assert "Service: not chosen yet" in block
     assert "Cart: empty" in block
     assert "Time now: 12:00 (Riyadh)" in block
+    assert "Cities we serve: jeddah, riyadh" in block  # from zones.json, not hard-coded
     assert block.endswith("NEXT NEEDED: ask_what_they_need")
 
 
