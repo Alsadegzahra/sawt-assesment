@@ -27,6 +27,13 @@ Swapping a provider = changing one setting, not code.
 - `samples/caller/`: synthetic caller turns (OpenAI TTS voice onyx), for the pipeline demo only, not for the STT benchmark.
 - First observations: OpenAI STT heard "النرجس" as "المرجس" once (the agent asked "تقصد حي النرجس؟", no guess); OpenAI STT wrote "كذا" as Egyptian "كده"; ElevenLabs Scribe turned Saudi wording into MSA ("أبي توصيل لحي" -> "أريد توصيل إلى"). Per turn: STT 0.8-3.4 s, agent 2.3-8.3 s, TTS 1.2-3.7 s.
 
+## Future improvement: streaming (not built)
+Today each turn waits for the whole step before the next one starts: full STT, then the full agent turn, then the full TTS file. Measured per turn: STT 0.8-3.4 s, agent 2.3-8.3 s, TTS 1.2-3.7 s.
+- Streaming TTS: start playing audio while the rest is still being made (both OpenAI and ElevenLabs can stream audio). Saves most of the TTS time before the caller hears the first word.
+- Sentence-by-sentence: send the reply's first sentence to TTS as soon as it is ready. Pronunciation prep must run per sentence; it already works on any piece of text.
+- Streaming STT (or realtime models) for live calls instead of finished audio files.
+- Limit: the guards check the whole reply before it is spoken, so streaming the LLM text itself would need the guards to run before the first sentence is released.
+
 ## Note
 The cloud workspace can't call these APIs; the full pipeline runs on the laptop. Keys go in a .env file that is NEVER committed.
 
