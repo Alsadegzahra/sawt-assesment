@@ -57,3 +57,29 @@ def test_hours_and_sar():
 
 def test_text_without_numbers_unchanged():
     assert prepare_for_tts("أبشر، تبي شي ثاني؟") == "أبشر، تبي شي ثاني؟"
+
+
+# --- feminine agreement for minutes (دقيقة is feminine) ------------------------------------
+
+@pytest.mark.parametrize("n, words", [
+    (3, "ثلاث"), (10, "عشر"), (11, "إحدى عشرة"), (12, "اثنتا عشرة"), (15, "خمس عشرة"),
+    (18, "ثماني عشرة"), (20, "عشرين"), (35, "خمس وثلاثين"), (45, "خمس وأربعين"),
+])
+def test_feminine_number_words(n, words):
+    assert number_words(n, feminine=True) == words
+
+
+@pytest.mark.parametrize("said, spoken", [
+    ("جاهز بعد ١٥ دقيقة", "جاهز بعد خمس عشرة دقيقة"),
+    ("يوصلك خلال ٣٥ دقيقة", "يوصلك خلال خمس وثلاثين دقيقة"),
+    ("خلال 30 دقيقة", "خلال ثلاثين دقيقة"),
+    ("بعد ١٠ دقايق", "بعد عشر دقايق"),
+    ("بعد ٥ دقائق", "بعد خمس دقائق"),
+])
+def test_minutes_agree_with_feminine_noun(said, spoken):
+    assert prepare_for_tts(said) == spoken
+
+
+def test_prices_stay_masculine_next_to_minutes():
+    spoken = prepare_for_tts("المجموع ١٥ ريال، وجاهز بعد ١٥ دقيقة")
+    assert spoken == "المجموع خمسة عشر ريال، وجاهز بعد خمس عشرة دقيقة"

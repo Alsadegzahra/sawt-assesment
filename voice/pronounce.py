@@ -7,9 +7,11 @@ in the wrong register, and a 6-digit order ID as one huge number. So before TTS:
 - Latin letters in an ID are read the way Saudis say them: "C" -> "سي"
 - times "06:00" -> "ستة", "01:30" -> "واحد ونص", "06:00-01:00" -> "ستة إلى واحد"
 - every other number (prices, quantities, minutes) -> Arabic words: 42 -> "اثنين وأربعين"
+- before "دقيقة" (feminine) the number agrees: 15 -> "خمس عشرة دقيقة", 35 -> "خمس وثلاثين"
 
-Known simplification: no gender/case agreement ("ثلاثة دقيقة" stays as is); the
-spoken form is everyday Saudi-friendly, not formal MSA.
+Known simplification: other nouns are not checked for gender (ريال is masculine, which
+is the default form); the noun itself (دقيقة/دقائق) is left as the agent wrote it.
+The spoken form is everyday Saudi-friendly, not formal MSA.
 """
 import re
 
@@ -21,6 +23,10 @@ TEENS = ["عشرة", "أحد عشر", "اثنا عشر", "ثلاثة عشر", "�
 TENS = ["", "", "عشرين", "ثلاثين", "أربعين", "خمسين", "ستين", "سبعين", "ثمانين", "تسعين"]
 HUNDREDS = ["", "مية", "ميتين", "ثلاثمية", "أربعمية", "خمسمية", "ستمية", "سبعمية", "ثمانمية",
             "تسعمية"]
+# Feminine forms (for دقيقة): 3-10 drop the ة; teens end in "عشرة".
+ONES_FEMININE = ["صفر", "وحدة", "ثنتين", "ثلاث", "أربع", "خمس", "ست", "سبع", "ثمان", "تسع"]
+TEENS_FEMININE = ["عشر", "إحدى عشرة", "اثنتا عشرة", "ثلاث عشرة", "أربع عشرة", "خمس عشرة",
+                  "ست عشرة", "سبع عشرة", "ثماني عشرة", "تسع عشرة"]
 THOUSANDS_3_TO_10 = {3: "ثلاث", 4: "أربع", 5: "خمس", 6: "ست", 7: "سبع", 8: "ثمان", 9: "تسع",
                      10: "عشر"}
 LETTERS = {"A": "إيه", "B": "بي", "C": "سي", "D": "دي", "E": "إي", "F": "إف", "G": "جي",
@@ -33,22 +39,25 @@ LONG_NUMBER = re.compile(r"\d{5,}")
 TIME = re.compile(r"\b(\d{1,2}):(\d{2})\b")
 TIME_RANGE = re.compile(r"(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})")
 NUMBER = re.compile(r"\d+")
+MINUTES = re.compile(r"\d+(?=\s*(?:دقيقة|دقايق|دقائق))")  # a number counting minutes
 
 
-def number_words(n: int) -> str:
-    """0 <= n < 1,000,000 as Arabic words: 42 -> 'اثنين وأربعين', 250 -> 'ميتين وخمسين'."""
+def number_words(n: int, feminine: bool = False) -> str:
+    """0 <= n < 1,000,000 as Arabic words: 42 -> 'اثنين وأربعين', 250 -> 'ميتين وخمسين'.
+    feminine=True for a feminine noun such as دقيقة: 15 -> 'خمس عشرة', 35 -> 'خمس وثلاثين'."""
     if not 0 <= n < 1_000_000:
         raise ValueError(f"number out of range: {n}")
+    ones_words = ONES_FEMININE if feminine else ONES
     if n < 10:
-        return ONES[n]
+        return ones_words[n]
     if n < 20:
-        return TEENS[n - 10]
+        return (TEENS_FEMININE if feminine else TEENS)[n - 10]
     if n < 100:
         ones, tens = n % 10, n // 10
-        return TENS[tens] if ones == 0 else f"{ONES[ones]} و{TENS[tens]}"
+        return TENS[tens] if ones == 0 else f"{ones_words[ones]} و{TENS[tens]}"
     if n < 1000:
         rest = n % 100
-        return HUNDREDS[n // 100] + (f" و{number_words(rest)}" if rest else "")
+        return HUNDREDS[n // 100] + (f" و{number_words(rest, feminine)}" if rest else "")
     thousands, rest = divmod(n, 1000)
     if thousands == 1:
         head = "ألف"
@@ -58,7 +67,7 @@ def number_words(n: int) -> str:
         head = f"{THOUSANDS_3_TO_10[thousands]} آلاف"
     else:
         head = f"{number_words(thousands)} ألف"
-    return head + (f" و{number_words(rest)}" if rest else "")
+    return head + (f" و{number_words(rest, feminine)}" if rest else "")
 
 
 def spell_id(code: str) -> str:
@@ -93,6 +102,7 @@ def prepare_for_tts(text: str, ids: tuple[str, ...] = ()) -> str:
     text = LONG_NUMBER.sub(lambda m: spell_id(m.group()), text)
     text = TIME_RANGE.sub(r"\1 إلى \2", text)  # "06:00-01:00" -> "06:00 إلى 01:00"
     text = TIME.sub(lambda m: time_words(int(m.group(1)), int(m.group(2))), text)
+    text = MINUTES.sub(lambda m: number_words(int(m.group()), feminine=True), text)
     text = NUMBER.sub(lambda m: number_words(int(m.group())), text)
     text = text.replace("×", " ").replace("SAR", "ريال")
     return re.sub(r"[ \t]+", " ", text).strip()
