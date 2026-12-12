@@ -2,7 +2,7 @@
 
 One file per call: logs/<timestamp>.jsonl. Each line is one event: user text, tool
 call (with the full result), agent reply (with the state after the turn), error,
-guard (code corrected the model), end.
+guard (code corrected the model), voice (STT/TTS text and timings), end.
 """
 import json
 from dataclasses import asdict
@@ -52,6 +52,17 @@ class CallLog:
             print(f"{YELLOW}  ⚑ guard: {message}{RESET}")
             if draft:
                 print(f"{YELLOW}    draft: {draft}{RESET}")
+
+    def voice(self, audio_file: str, stt: str, tts: str, transcript: str, spoken: str,
+              stt_s: float, agent_s: float, tts_s: float) -> None:
+        """One voice turn: what STT heard, what TTS was given, and the time of each stage."""
+        self._save({"type": "voice", "audio_file": audio_file, "stt": stt, "tts": tts,
+                    "transcript": transcript, "spoken": spoken, "stt_s": round(stt_s, 2),
+                    "agent_s": round(agent_s, 2), "tts_s": round(tts_s, 2)})
+        if not self.quiet:
+            total = stt_s + agent_s + tts_s
+            print(f"{GREY}  ⏱ STT {stt_s:.1f} s · agent {agent_s:.1f} s · TTS {tts_s:.1f} s"
+                  f" · total {total:.1f} s{RESET}")
 
     def end(self, state: OrderState) -> None:
         self._save({"type": "end", "state": asdict(state)})

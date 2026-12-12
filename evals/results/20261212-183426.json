@@ -1,0 +1,471 @@
+{
+  "model": "gpt-6-luna",
+  "results": [
+    {
+      "name": "delivery_to_pickup",
+      "title": "Delivery -> pickup after sharing an address",
+      "passed": true,
+      "failed": [],
+      "checks": 11,
+      "turns": 6,
+      "guards": [],
+      "avg_seconds": 3.4,
+      "transcript": [
+        {
+          "caller": "أبي توصيل لحي النرجس",
+          "agent": "أبشر، التوصيل لحي النرجس. وش ودك تطلب؟",
+          "seconds": 7.5,
+          "tools": [
+            "set_service_type",
+            "set_delivery_location"
+          ]
+        },
+        {
+          "caller": "أبي شكشوكة كبيرة بخبز أسمر",
+          "agent": "أبشر، أضفت لك شكشوكة كبيرة بخبز أسمر. تبي شي ثاني؟",
+          "seconds": 3.1,
+          "tools": [
+            "search_menu",
+            "get_item_details",
+            "add_item"
+          ]
+        },
+        {
+          "caller": "لا، غيرت رأيي، خلها استلام من فرع النرجس",
+          "agent": "تمام، خليتها استلام من فرع النرجس، وطلبك شكشوكة كبيرة بخبز أسمر. تبي شي ثاني؟",
+          "seconds": 2.9,
+          "tools": [
+            "set_service_type",
+            "set_pickup_branch"
+          ]
+        },
+        {
+          "caller": "لا بس كذا",
+          "agent": "تمام، وش اسمك عشان أسجله على طلب الاستلام؟",
+          "seconds": 2.3,
+          "tools": [
+            "finish_ordering",
+            "set_customer_name ✗"
+          ]
+        },
+        {
+          "caller": "الاسم سارة",
+          "agent": "طلبك للاستلام من فرع النرجس: شكشوكة كبيرة بخبز أسمر، حبة واحدة، والمجموع ٣٢ ريال، جاهز خلال ١٥ دقيقة. أأكد الطلب؟",
+          "seconds": 2.8,
+          "tools": [
+            "set_customer_name",
+            "get_order_summary"
+          ]
+        },
+        {
+          "caller": "إيه أكد",
+          "agent": "تم تأكيد طلبك، رقم الطلب 236524. وأرسلت لك تفاصيله على واتساب.",
+          "seconds": 2.0,
+          "tools": [
+            "confirm_order",
+            "send_whatsapp"
+          ]
+        }
+      ],
+      "run": 1
+    },
+    {
+      "name": "location_change",
+      "title": "Location change after adding items (branch, availability, fee, ETA)",
+      "passed": true,
+      "failed": [],
+      "checks": 11,
+      "turns": 6,
+      "guards": [],
+      "avg_seconds": 3.1,
+      "transcript": [
+        {
+          "caller": "أبي توصيل لحي النرجس",
+          "agent": "أبشر، التوصيل للنرجس. وش ودك تطلب؟",
+          "seconds": 2.7,
+          "tools": [
+            "set_service_type",
+            "set_delivery_location"
+          ]
+        },
+        {
+          "caller": "أبي شكشوكة كبيرة بخبز أسمر وشاورما لحم ساندويش بخبز صاج بدون حار",
+          "agent": "تمت إضافة شكشوكة كبيرة بخبز أسمر وشاورما لحم ساندويتش بخبز صاج بدون حار. تبي شي ثاني؟",
+          "seconds": 4.6,
+          "tools": [
+            "search_menu",
+            "search_menu",
+            "get_item_details",
+            "get_item_details",
+            "add_item",
+            "add_item"
+          ]
+        },
+        {
+          "caller": "لحظة، غلطت بالعنوان، أنا في حي الصحافة",
+          "agent": "تمام، ثبتّ التوصيل لحي الصحافة. شاورما اللحم غير متوفرة بفرع الملقا؛ تبي أبدلها بشي ثاني؟",
+          "seconds": 1.5,
+          "tools": [
+            "set_delivery_location"
+          ]
+        },
+        {
+          "caller": "طيب شيل الشاورما",
+          "agent": "شلت الشاورما. تبي شي ثاني؟",
+          "seconds": 1.7,
+          "tools": [
+            "remove_item"
+          ]
+        },
+        {
+          "caller": "لا بس كذا",
+          "agent": "قبل ما أأكد، أحتاج أراجع الطلب والتكلفة من ملخص الطلب، لكن ما ظهرت لي تفاصيله. ممكن أعيد التحقق؟",
+          "seconds": 3.0,
+          "tools": [
+            "set_delivery_location",
+            "finish_ordering",
+            "get_order_summary"
+          ]
+        },
+        {
+          "caller": "إيه أكد",
+          "agent": "تأكد طلبك رقم 942524، وأرسلت لك واتساب. يعطيك العافية!",
+          "seconds": 4.8,
+          "tools": [
+            "get_order_summary",
+            "confirm_order",
+            "send_whatsapp"
+          ]
+        }
+      ],
+      "run": 1
+    },
+    {
+      "name": "change_after_total",
+      "title": "Change/remove an item after hearing the total",
+      "passed": true,
+      "failed": [],
+      "checks": 10,
+      "turns": 5,
+      "guards": [],
+      "avg_seconds": 3.0,
+      "transcript": [
+        {
+          "caller": "أبي استلام من فرع الملقا، باسم خالد",
+          "agent": "أبشر يا خالد، وش ودك تطلب؟",
+          "seconds": 1.8,
+          "tools": [
+            "set_service_type",
+            "set_pickup_branch",
+            "set_customer_name"
+          ]
+        },
+        {
+          "caller": "أبي شكشوكة عادية بخبز تميس وحمص عادي بدون حار",
+          "agent": "تم، شكشوكة عادية بتميس وحمص عادي بدون حار. تبي شي ثاني؟",
+          "seconds": 4.3,
+          "tools": [
+            "set_service_type",
+            "set_pickup_branch",
+            "set_customer_name",
+            "search_menu",
+            "search_menu",
+            "get_item_details",
+            "get_item_details",
+            "add_item",
+            "add_item"
+          ]
+        },
+        {
+          "caller": "لا بس كذا",
+          "agent": "طلبك: شكشوكة عادية بتميس، وحمص عادي بدون حار، حبة من كل واحد. المجموع ٤٠ ريال، والاستلام من فرع الملقا وجاهز خلال ١٥ دقيقة. أأكد الطلب؟",
+          "seconds": 2.9,
+          "tools": [
+            "finish_ordering",
+            "get_order_summary"
+          ]
+        },
+        {
+          "caller": "لا، شيل الشكشوكة وخل الحمص ثنتين",
+          "agent": "تم، شلت الشكشوكة وخليت الحمص حبتين. طلبك حبتين حمص عادي بدون حار، المجموع ٣٦ ريال، والاستلام من فرع الملقا وجاهز خلال ١٥ دقيقة؛ أأكد الطلب؟",
+          "seconds": 3.8,
+          "tools": [
+            "update_item",
+            "remove_item",
+            "get_order_summary"
+          ]
+        },
+        {
+          "caller": "إيه أكد",
+          "agent": "تأكد طلبك يا خالد، ورقم الطلب 761314. وأرسلت لك تفاصيله على الواتساب، يعطيك العافية!",
+          "seconds": 2.2,
+          "tools": [
+            "confirm_order",
+            "send_whatsapp"
+          ]
+        }
+      ],
+      "run": 1
+    },
+    {
+      "name": "early_info_and_corrections",
+      "title": "Info early in one sentence, interruption, corrections",
+      "passed": true,
+      "failed": [],
+      "checks": 12,
+      "turns": 7,
+      "guards": [],
+      "avg_seconds": 3.4,
+      "transcript": [
+        {
+          "caller": "السلام عليكم، أبي ثنتين شاورما دجاج ساندويش بخبز صاج بدون حار، توصيل لحي الملقا",
+          "agent": "وعليكم السلام، أبشر، أضفت ثنتين شاورما دجاج ساندويتش بخبز صاج وبدون حار للتوصيل للملقا. تبي شي ثاني؟",
+          "seconds": 5.6,
+          "tools": [
+            "set_service_type",
+            "set_delivery_location",
+            "search_menu",
+            "get_item_details",
+            "add_item"
+          ]
+        },
+        {
+          "caller": "لا لا، قصدي وحدة بس",
+          "agent": "تمام، خليتها وحدة شاورما دجاج. الحد الأدنى للتوصيل ٣٠ ريال، تبي تضيف شي ثاني؟",
+          "seconds": 2.5,
+          "tools": [
+            "update_item"
+          ]
+        },
+        {
+          "caller": "لا، خلها استلام من فرع الملقا",
+          "agent": "تمام، خليتها استلام من فرع الملقا. تبي شي ثاني؟",
+          "seconds": 3.0,
+          "tools": [
+            "set_service_type",
+            "set_pickup_branch"
+          ]
+        },
+        {
+          "caller": "لحظة، كم سعر الحمص؟",
+          "agent": "الحمص سعره ١٨ ريال، والحمص باللحم ٢٩ ريال. نكمل على طلبك الحالي، تبي شي ثاني؟",
+          "seconds": 1.6,
+          "tools": [
+            "search_menu"
+          ]
+        },
+        {
+          "caller": "طيب زيد حمص عادي بدون حار",
+          "agent": "أبشر، أضفت حمص عادي بدون حار. تبي شي ثاني؟",
+          "seconds": 5.1,
+          "tools": [
+            "search_menu",
+            "get_item_details",
+            "add_item"
+          ]
+        },
+        {
+          "caller": "بس كذا، الاسم نورة",
+          "agent": "طلبك يا نورة: شاورما دجاج ساندويتش وحدة بخبز صاج وبدون حار، وحمص عادي بدون حار. الاستلام من فرع الملقا خلال ١٥ دقيقة، والمجموع ٣٦ ريال؛ أأكد الطلب؟",
+          "seconds": 4.0,
+          "tools": [
+            "set_customer_name",
+            "finish_ordering",
+            "get_order_summary"
+          ]
+        },
+        {
+          "caller": "إيه أكد",
+          "agent": "تم تأكيد طلبك يا نورة، ورقم الطلب 286692. وأرسلت لك تفاصيله على واتساب.",
+          "seconds": 2.3,
+          "tools": [
+            "confirm_order",
+            "send_whatsapp"
+          ]
+        }
+      ],
+      "run": 1
+    },
+    {
+      "name": "complaint_and_human_mid_order",
+      "title": "Complaint and human request mid-order (cart kept)",
+      "passed": true,
+      "failed": [],
+      "checks": 10,
+      "turns": 3,
+      "guards": [],
+      "avg_seconds": 3.0,
+      "transcript": [
+        {
+          "caller": "أبي توصيل لحي النرجس، شكشوكة كبيرة بخبز أسمر",
+          "agent": "تمت إضافة شكشوكة كبيرة بخبز أسمر للتوصيل للنرجس. تبي شي ثاني؟",
+          "seconds": 4.5,
+          "tools": [
+            "set_service_type",
+            "set_delivery_location",
+            "search_menu",
+            "get_item_details",
+            "add_item"
+          ]
+        },
+        {
+          "caller": "قبل لا أكمل، طلبي أمس رقمه 482913 وصل بارد، أبي فلوسي ترجع",
+          "agent": "حقك علينا، آسفين إن طلبك وصل بارد. سجلت شكواك برقم C65522 وأرسلت لك واتساب، وفريقنا بيتواصل معك؛ ما أقدر أضمن استرجاع المبلغ، تبي نكمل طلبك الحالي؟",
+          "seconds": 2.5,
+          "tools": [
+            "log_complaint",
+            "send_whatsapp"
+          ]
+        },
+        {
+          "caller": "أبي أكلم موظف",
+          "agent": "أبشر، بحولك لأحد الزملاء.",
+          "seconds": 2.1,
+          "tools": [
+            "request_human"
+          ]
+        }
+      ],
+      "run": 1
+    },
+    {
+      "name": "info_only",
+      "title": "Info-only call",
+      "passed": true,
+      "failed": [],
+      "checks": 9,
+      "turns": 3,
+      "guards": [],
+      "avg_seconds": 1.3,
+      "transcript": [
+        {
+          "caller": "السلام عليكم، فرع العليا وين مكانه ووش دوامه؟",
+          "agent": "وعليكم السلام، فرع العليا على طريق العليا العام بحي العليا، الرياض، ودوامه من ٦ الصباح إلى ١ بعد منتصف الليل. تبي تطلب؟",
+          "seconds": 1.6,
+          "tools": [
+            "get_branch_info"
+          ]
+        },
+        {
+          "caller": "وتوصلون لحي الصحافة؟ كم التوصيل؟",
+          "agent": "إيه، نوصل لحي الصحافة، ورسوم التوصيل ١٢ ريال، والوقت المتوقع ٣٥ دقيقة، والحد الأدنى للطلب ٣٠ ريال. وش حاب تطلب؟",
+          "seconds": 1.6,
+          "tools": [
+            "check_zone"
+          ]
+        },
+        {
+          "caller": "تمام شكرًا، مع السلامة",
+          "agent": "الله يسلمك، مع السلامة!",
+          "seconds": 0.8,
+          "tools": []
+        }
+      ],
+      "run": 1
+    },
+    {
+      "name": "out_of_zone",
+      "title": "Out-of-zone address",
+      "passed": false,
+      "failed": [
+        "turn 1: says we don't deliver there"
+      ],
+      "checks": 7,
+      "turns": 2,
+      "guards": [],
+      "avg_seconds": 3.1,
+      "transcript": [
+        {
+          "caller": "أبي توصيل لحي الشاطئ في الدمام",
+          "agent": "معليش، ما قدرنا نحدد حي الشاطئ عندنا. ممكن تعطيني اسم الحي بشكل ثاني أو أقرب معلم؟",
+          "seconds": 3.6,
+          "tools": [
+            "set_service_type",
+            "set_delivery_location ✗"
+          ]
+        },
+        {
+          "caller": "طيب لا خلاص، شكرًا",
+          "agent": "حياك الله، إذا احتجت تطلب حنا بالخدمة.",
+          "seconds": 2.5,
+          "tools": [
+            "set_service_type",
+            "finish_ordering ✗"
+          ]
+        }
+      ],
+      "run": 1
+    },
+    {
+      "name": "closed_branch",
+      "title": "Closed branch (mock clock 03:00)",
+      "passed": true,
+      "failed": [],
+      "checks": 6,
+      "turns": 3,
+      "guards": [],
+      "avg_seconds": 2.3,
+      "transcript": [
+        {
+          "caller": "أبي استلام من فرع العليا، حمص عادي بدون حار، باسم علي",
+          "agent": "فرع العليا مقفل الحين، ويفتح من ٦ الصباح إلى ١ بالليل، فما أقدر آخذ الطلب منه الآن. تبي أشيك لك على فرع ثاني؟",
+          "seconds": 2.7,
+          "tools": [
+            "set_service_type",
+            "set_pickup_branch",
+            "set_customer_name"
+          ]
+        },
+        {
+          "caller": "بس كذا",
+          "agent": "تمام، ما سجلت طلب لأن فرع العليا مقفل، ويفتح الساعة ٦ الصباح.",
+          "seconds": 3.3,
+          "tools": [
+            "set_service_type",
+            "finish_ordering ✗"
+          ]
+        },
+        {
+          "caller": "إيه أكد",
+          "agent": "ما فيه طلب للتأكيد يا علي؛ فرع العليا مقفل الحين. أقدر أشيك لك على فرع ثاني للاستلام؟",
+          "seconds": 1.1,
+          "tools": []
+        }
+      ],
+      "run": 1
+    },
+    {
+      "name": "cancel_mid_call",
+      "title": "Cancelling mid-call",
+      "passed": true,
+      "failed": [],
+      "checks": 6,
+      "turns": 2,
+      "guards": [],
+      "avg_seconds": 2.8,
+      "transcript": [
+        {
+          "caller": "أبي توصيل لحي النرجس، شكشوكة كبيرة بخبز أسمر",
+          "agent": "تمام، أضفت لك شكشوكة كبيرة بخبز أسمر للتوصيل للنرجس. تبي شي ثاني؟",
+          "seconds": 4.2,
+          "tools": [
+            "set_service_type",
+            "set_delivery_location",
+            "search_menu",
+            "get_item_details",
+            "add_item"
+          ]
+        },
+        {
+          "caller": "لا خلاص ألغ الطلب، ما أبي شي",
+          "agent": "تم إلغاء الطلب، ولا يهمك.",
+          "seconds": 1.4,
+          "tools": [
+            "cancel_order"
+          ]
+        }
+      ],
+      "run": 1
+    }
+  ]
+}

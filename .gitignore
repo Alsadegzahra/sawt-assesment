@@ -224,3 +224,6 @@ __marimo__/
 
 # Agent tool-call logs (evidence for testing; may contain caller text)
 logs/
+
+# Voice replies (generated audio)
+out/
