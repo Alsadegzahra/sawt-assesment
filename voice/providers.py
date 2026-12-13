@@ -1,4 +1,4 @@
-"""Speech-to-text and text-to-speech behind one setting each (design/14-voice-providers.md).
+"""Speech-to-text and text-to-speech behind one setting each (docs/notes/14-voice-providers.md).
 
     STT_PROVIDER=openai|elevenlabs     TTS_PROVIDER=openai|elevenlabs
 

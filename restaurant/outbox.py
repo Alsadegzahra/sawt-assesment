@@ -1,4 +1,4 @@
-"""Mock WhatsApp (design/08-whatsapp-mock.md).
+"""Mock WhatsApp (docs/notes/08-whatsapp-mock.md).
 
 A real integration needs the WhatsApp Business API, which is out of scope. The
 outbox keeps every "sent" message in memory and, with a path, appends it to a

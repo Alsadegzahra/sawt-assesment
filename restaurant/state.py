@@ -1,6 +1,6 @@
 """The order state (the notepad) and the calculations made from it.
 
-Golden rule (design/02-state.md): store only facts the caller gives. Branch,
+Golden rule (docs/notes/02-state.md): store only facts the caller gives. Branch,
 fee, ETA, prices, availability, problems and totals are calculated fresh by
 `calculate()` every time, so they can never be stale.
 
@@ -14,10 +14,7 @@ from datetime import time
 from restaurant.menu import Item
 from restaurant.zones import ZoneData
 
-INTENTS = ("unknown", "order", "info", "complaint")
-SERVICE_TYPES = ("unknown", "delivery", "pickup")
 LOCATION_SOURCES = ("area", "landmark", "short_code")
-STATUSES = ("draft", "read_back", "confirmed", "cancelled")
 WHATSAPP_EVENTS = ("order_confirmed", "location_pin", "pickup_details", "complaint_ticket")
 
 
@@ -51,13 +48,13 @@ class CartLine:
 @dataclass
 class OrderState:
     # Call
-    intent: str = "unknown"
+    intent: str = "unknown"  # unknown | order | info | complaint
     handoff_requested: bool = False
     handoff_reason: str = ""  # the summary for the human is calculated from the state
     caller_phone: str = ""  # mock caller ID
     customer_name: str = ""  # needed for pickup
     # Service
-    service_type: str = "unknown"
+    service_type: str = "unknown"  # unknown | delivery | pickup
     delivery_location: DeliveryLocation | None = None
     pickup_branch: str | None = None
     # Cart
@@ -67,7 +64,7 @@ class OrderState:
     # Confirmation
     version: int = 0
     read_back_version: int | None = None
-    status: str = "draft"
+    status: str = "draft"  # draft | read_back | confirmed | cancelled
     order_id: str | None = None
     # Support
     complaint: Complaint | None = None  # one per call; logging again returns the same ticket

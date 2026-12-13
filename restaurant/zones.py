@@ -2,7 +2,7 @@
 
 An area is found by name/alias (after normalisation) or by a national address
 short code. There is no fuzzy guessing: if nothing matches, the answer is None
-and the agent asks again (design/04-delivery.md: "never guess").
+and the agent asks again (docs/notes/04-delivery.md: "never guess").
 """
 import json
 import re

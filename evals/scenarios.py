@@ -1,4 +1,4 @@
-"""Scripted conversations for the real-API evaluation (design/13-testing.md, section 2).
+"""Scripted conversations for the real-API evaluation (docs/notes/13-testing.md, section 2).
 
 Each scenario is a list of caller turns plus checks. Checks look at facts, not wording:
 the final state, the state after each turn, which tools were called in which turn,

@@ -5,7 +5,7 @@ A take-home challenge for Sawt (Saudi voice AI company). An Arabic voice agent f
 Pipeline: Arabic audio -> STT -> agent and tools -> TTS -> playable Arabic audio. A CLI is enough; UI polish is not scored.
 Deadline: end of day Sunday 13 Dec 2026.
 
-Full design lives in `design/` (one file per feature). Read `design/00-overview.md` first, then the file for whatever you're working on. If code and design disagree, ask me before changing either.
+Full design lives in `docs/notes/` (one file per feature). Read `docs/notes/00-overview.md` first, then the file for whatever you're working on. If code and design disagree, ask me before changing either.
 
 ## How to work with me (important)
 - I must understand and be able to explain every line in a Q&A with the Sawt team. Work in small steps.

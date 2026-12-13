@@ -47,13 +47,7 @@ Same LLM (OpenAI) in both; compare voice layers only. Include national address c
 - Optional LLM check: 2-3 scripted conversations through Claude vs OpenAI
 - Winner per layer goes into the final pipeline (mixing allowed)
 
-## Results table (fill in Saturday)
-| | ElevenLabs | OpenAI |
-|---|---|---|
-| STT WER | | |
-| Key info correct /10 | | |
-| TTS pronunciation /10 | | |
-| TTS naturalness (1-5) | | |
+**Not completed.** I didn't finish the ElevenLabs vs OpenAI benchmark for lack of time: no WER, key-info or naturalness scores were measured. OpenAI stays the default for STT and TTS (ElevenLabs works through the same setting). What I did instead with real speech is in the real-voice findings under Known findings (Sun 13 Dec).
 
 ## Known findings
 - Fri 11 Dec, Hybrid spike (log `logs/20261211-155716-scenario.jsonl`, turn 4): after "تبي شي ثاني؟" the caller said "لا، خلها استلام من فرع العليا". The model read "لا" as "nothing else" and called `finish_ordering`. Harmless (a new dish resets it; the read-back still happens), but wrong. Fix: prompt rule now says `finish_ordering` only on a clear end ("بس كذا", "لا شكرًا", "خلاص"), not on a "لا" that starts a correction. Re-check in the scripted conversations.

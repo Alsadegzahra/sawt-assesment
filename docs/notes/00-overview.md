@@ -28,7 +28,7 @@ Pipeline: Arabic audio -> STT -> agent and tools -> TTS -> Arabic audio.
 ## Files in this folder
 01 architecture · 02 state · 03 tools · 04 delivery · 05 pickup · 06 info · 07 complaints and handoff
 08 WhatsApp mock · 09 mock data · 10 next-step rules · 11 prompt and context · 12 failure handling
-13 testing · 14 voice providers · 15 evaluation plan · 16 product: safe changes · 17 video plan
+13 testing · 14 voice providers. EVALUATION.md and PRODUCT.md (repo root) replaced the evaluation and product stubs.
 
 ## Decisions log
 | Date | Decision | Why |

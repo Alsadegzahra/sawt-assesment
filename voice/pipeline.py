@@ -1,7 +1,7 @@
 """One caller turn by voice: audio -> STT -> agent -> pronunciation prep -> TTS -> audio.
 
 Each stage is timed separately and logged as a `voice` event. Failures never act on a
-guess (design/12-failure-handling.md):
+guess (docs/notes/12-failure-handling.md):
 - STT fails or hears nothing -> the agent is NOT called; the caller is asked to repeat
 - TTS fails -> the reply text is still returned and logged, just without audio
 """

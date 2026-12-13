@@ -1,4 +1,4 @@
-"""The agent's hands: the only way the order state changes (design/03-tools.md).
+"""The agent's hands: the only way the order state changes (docs/notes/03-tools.md).
 
 Every tool validates before acting and returns the same shape:
     {"ok": bool, "error": str | None, "data": {...}, "summary": {...}, "next_needed": str}

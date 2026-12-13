@@ -70,7 +70,7 @@ A hybrid: one LLM agent with tools on top of a deterministic core, because it so
 natural but can't get the order wrong. The LLM understands loose Saudi Arabic, picks tools
 and words replies; code owns the state, validation, prices and the next step. The options I
 compared (free agent, state machine, graph, multi-agent, platform workflows) are in
-[design/01-architecture.md](design/01-architecture.md).
+[docs/notes/01-architecture.md](docs/notes/01-architecture.md).
 
 **2. What controls movement between steps?**
 Code. `next_step()` is a list of rules over the state, and the first match wins (e.g. no
@@ -217,7 +217,7 @@ passed 3/3 after the fix. `gpt-6-luna` is faster (2.9 vs 4.2–4.6 s per turn) b
 times: read-back 94 SAR, switch to pickup at Olaya with the wings flagged unavailable, 56 SAR,
 order ID; about 6 s per turn. Line 08 shows recovery from an STT error: "خلها استلام" was
 heard as "خليها السلام", and the agent still switched to pickup. Details in
-[design/13-testing.md](design/13-testing.md).
+[docs/notes/13-testing.md](docs/notes/13-testing.md).
 
 **Release rule.** A change is kept if it is no worse than a fresh baseline run with the same
 checks, both `--repeat 3` on the same model and settings. Not a fixed 27/27: the model

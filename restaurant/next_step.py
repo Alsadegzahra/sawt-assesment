@@ -1,4 +1,4 @@
-"""Work out what the agent should do next, from the state alone (design/10-next-step-rules.md).
+"""Work out what the agent should do next, from the state alone (docs/notes/10-next-step-rules.md).
 
 The next step is never remembered by the LLM; it is calculated after every tool
 call. The first rule that matches wins. The result is a short code; the LLM (or
