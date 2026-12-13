@@ -95,7 +95,7 @@ The main screen compares the two versions, one row per test conversation:
 
 ## Evidence from building this agent
 
-I used this workflow on my own agent. I added an "anything else?" step, then ran my new test set for the first time: **7 of 9** passed. One failure came from that step: the agent asked "anything else?" when it should have read the changed order back. The other was a problem no one had noticed in manual testing: the agent said it was transferring a caller without actually doing it. I fixed both, re-ran each test 3 times (**26/27**), added a code guard for "claimed a change that didn't happen", and reached **27/27**. In one run the guard caught a real mistake that the prompt fix alone had not prevented. Without the test set, both problems would have reached real callers.
+I used this workflow on my own agent. I added an "anything else?" step, then ran my new test set for the first time: **7 of 9** passed. One failure came from that step: the agent asked "anything else?" when it should have read the changed order back. The other was a problem my earlier manual runs hadn't caught: the agent said it was transferring a caller without actually doing it. I fixed both with prompt rules, plus a first code guard for transfers (if the agent says it is transferring, code makes the handoff itself), and re-ran each test 3 times: **26/27**. The one failure was new: the agent said "أعدّل التوصيل لحي الصحافة" ("I'll change the delivery to Al-Sahafa") without calling the tool, so I added a second code guard for "claimed a change that didn't happen" and reached **27/27**. In one run the guard caught a real mistake that the prompt fix alone had not prevented. Without the test set, both problems would have reached real callers.
 
 ## Limits and risks
 

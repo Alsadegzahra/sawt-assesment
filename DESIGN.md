@@ -148,16 +148,36 @@ history can't lose the order.
 | Numbers and IDs for TTS | |
 
 **10. What would you improve before real customers?**
-- **Latency.** A voice turn takes about 5–12 s today (STT 1–3 s, agent 2–8 s, TTS 1–4 s).
-  Streaming TTS, sentence-by-sentence replies and fewer model round trips come first.
-- **Real Saudi speech.** The STT has only been tried on synthetic audio; it heard "النرجس"
-  as "المرجس" once. Needs real recorded clips, plus spoken short codes.
-- **Real data.** Fees, ETAs, zones and hours are mock values; branch hours have no holidays.
-- **Real integrations**: telephony, WhatsApp Business API, a real handoff and an order system.
-- **Guard coverage.** The guards use word lists, so other phrasings can slip through; a
-  "misunderstood twice → offer a human" counter is planned but not built.
-- **Allergens** aren't in the data; the agent says so and offers a human.
-- More evaluation runs, and production monitoring of the call logs.
+*Data and integrations*
+- **Validate the mock data with a real restaurant.** Fees, ETAs, zones and hours are my
+  estimates, branch hours have no holidays, and allergens aren't in the data (today the agent
+  says so and offers a human).
+- **Real integrations:** telephony, WhatsApp Business API, National Address lookup, order IDs
+  from the restaurant's database, payment, and a real handoff to staff.
+
+*Speech*
+- **Test with real Saudi speakers** on 8 kHz phone audio across dialects. So far the STT has
+  only heard synthetic audio, and it once heard "النرجس" as "المرجس".
+- **Spoken national address codes and STT confidence.** Understand codes when callers say them
+  and read them back letter by letter; ask again when the STT is unsure (today only empty
+  text is caught).
+
+*Speed*
+- **Cut response time.** A voice turn takes about 5–12 s today (STT 1–3 s, agent 2–8 s,
+  TTS 1–4 s). I'd add streaming STT and TTS, fewer model round trips, and a faster model if
+  it proves reliable on the eval set.
+
+*Reliability and evaluation*
+- **A "misunderstood twice → human" rule** in code. I'd also widen the guards: they use word
+  lists, so other phrasings can slip through.
+- **Grow the test set** with real calls and short answers ("إيه", "لا", "كذا"), and monitor
+  the call logs in production.
+- **Compare LLMs more deeply:** more models and more runs, weighing correctness against speed
+  and cost.
+- **Run the open-source picks** (Jais-ASR, Jais-3-7B, NAMAA-Saudi-TTS) through the test plans
+  in [EVALUATION.md](EVALUATION.md).
+- **Build a first version of Safe Release** ([PRODUCT.md](PRODUCT.md)) from the eval runner:
+  version comparison, small rollout, one-click undo.
 
 ## Reliability evidence
 
