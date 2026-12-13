@@ -84,6 +84,11 @@ Same LLM (OpenAI) in both; compare voice layers only. Include national address c
   - بريوش, كلاسيك, دبل, واتساب: at most one odd transcription in 4 each ("برييوشة", "دبدب", one garbled واتساب; "كلاسك" is just a spelling of the same sound). The carrier word "تمام" itself was misheard 3 times in 24, so these look like STT noise, not TTS mistakes. Not respelled.
   - "meal" is never said by the agent (it says "وجبة"), so it wasn't tested.
   - Fix: `LOANWORDS = {"برجر": "برقر"}` in `voice/pronounce.py`, applied only to the text sent to TTS. Limitation: a round trip through STT can't hear an accent; my ears are the real check.
+- Sun 13 Dec, TTS place names: "فرع العليا" sounded wrong by ear; in Riyadh it's "العليّا" (al-Olayya). Test: all 16 areas in `data/zones.json` (they include the 4 branch districts) in "التوصيل لحي … بعشرة ريال.", 3 times each, transcribed with `language="ar"` (clips in `out/places/`); العليا, العليّا and العُلَيّا 5 more times each (`out/places-olaya/`).
+  - Heard correctly every time, apart from STT noise in the carrier words: السليمانية (one "السلامانية"), المروج, الورود, النرجس, الياسمين, العارض, حطين, الصحافة, النخيل, الروضة, الزهراء, السلامة, الخالدية.
+  - الملقا: "الملجا" 2/3, "الملقى" 1/3. القيروان: "الكيروان" 1/3. The ج may be STT spelling the Najdi g ("al-Malga" is how Riyadh says it), so not changed; to check by ear.
+  - العليا: plain spelling heard as "العليا" 7/8 (once "الأولياء"). With shadda (العليّا): "العليا" 4/8, "العلية" 3/8, "العالية" 1/8. The ة may just be STT's way of writing "-ayya", so the round trip can't decide. Fully vowelled (العُلَيّا): the strangest results ("العينية", "الهنية"), dropped.
+  - Fix (candidate): `PLACE_NAMES = {"العليا": "العليّا"}` in `voice/pronounce.py`, TTS text only. To be confirmed by ear; if the shadda doesn't help, remove the entry.
 
 ## My notes
 

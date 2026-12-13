@@ -88,3 +88,8 @@ def test_prices_stay_masculine_next_to_minutes():
 def test_burger_is_respelled_the_saudi_way_for_tts():
     assert prepare_for_tts("وجبة برجر لحم دبل") == "وجبة برقر لحم دبل"
     assert prepare_for_tts("شلت البرجر") == "شلت البرقر"
+
+
+def test_olaya_gets_a_shadda_for_tts_only():
+    assert prepare_for_tts("خليها استلام من فرع العليا") == "خليها استلام من فرع العليّا"
+    assert prepare_for_tts("التوصيل لحي النرجس") == "التوصيل لحي النرجس"  # others unchanged

@@ -39,6 +39,10 @@ LETTERS = {"A": "إيه", "B": "بي", "C": "سي", "D": "دي", "E": "إي", "F
 # American accent and once as "borjer"; "برقر" gives the Saudi hard g.
 LOANWORDS = {"برجر": "برقر"}
 
+# Place names the way Riyadh says them (TTS text only, like LOANWORDS). Olaya is "al-Olayya"
+# with a doubled y; the shadda asks TTS for it. Candidate: confirmed by ear, see 13-testing.
+PLACE_NAMES = {"العليا": "العليّا"}
+
 GROUP_SIZE = 3
 LONG_NUMBER = re.compile(r"\d{5,}")
 TIME = re.compile(r"\b(\d{1,2}):(\d{2})\b")
@@ -110,6 +114,6 @@ def prepare_for_tts(text: str, ids: tuple[str, ...] = ()) -> str:
     text = MINUTES.sub(lambda m: number_words(int(m.group()), feminine=True), text)
     text = NUMBER.sub(lambda m: number_words(int(m.group())), text)
     text = text.replace("×", " ").replace("SAR", "ريال")
-    for word, spoken in LOANWORDS.items():
+    for word, spoken in (LOANWORDS | PLACE_NAMES).items():
         text = text.replace(word, spoken)  # also inside "البرجر", "وبرجر"
     return re.sub(r"[ \t]+", " ", text).strip()
