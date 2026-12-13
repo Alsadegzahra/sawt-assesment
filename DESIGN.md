@@ -65,7 +65,7 @@ pickup" after the read-back simply means the next step is a new read-back.
 
 ### Architecture
 
-**1. What type of agent, and why?**
+**1. Is this one agent, multiple agents, a state machine, a graph, or a hybrid?**
 A hybrid: one LLM agent with tools on top of a deterministic core, because it sounds
 natural but can't get the order wrong. The LLM understands loose Saudi Arabic, picks tools
 and words replies; code owns the state, validation, prices and the next step. The options I
@@ -80,14 +80,16 @@ answers the caller, then steers towards it. Because the LLM still chooses the wo
 when to call a tool, code also blocks what matters: `confirm_order` refuses unless the
 order was read back at the current version.
 
-**3. How does data flow?**
-In one direction, and only tools write the state: audio → STT → agent ⇄ tools ⇄ state →
-guards → pronunciation prep → TTS → audio. Each tool validates, changes the state only on
-success, and returns `{ok, error, data, summary, next_needed}`; before every model call,
-code rebuilds the CURRENT STATE block from the state. Every tool call, reply, guard event
+**3. What data moves between steps, and what stays behind?**
+What moves is the order state: the facts the caller gave, changed only by tools, and shown
+to the model as a fresh CURRENT STATE block before every model call. What stays behind is
+everything else: old tool calls and results (their effect is already in the state), turns
+older than the last 8, and any derived value (recalculated, never stored). The path is
+audio → STT → agent ⇄ tools ⇄ state → guards → pronunciation prep → TTS → audio. Each tool validates, changes the state only on
+success, and returns `{ok, error, data, summary, next_needed}`. Every tool call, reply, guard event
 and STT/agent/TTS time goes to a JSON-lines call log.
 
-**4. How do you prevent stale data?**
+**4. How do you prevent stale data after the caller changes an earlier answer?**
 Nothing derived is stored, so nothing can go stale. The state keeps only facts the caller
 gave (service type, area, branch, cart lines, name); branch, fee, ETA, prices, totals,
 availability and problems are calculated fresh by `calculate()` every time. Changing the area from Narjis to Sahafa
@@ -95,7 +97,7 @@ therefore changes the branch, fee (10 → 12), ETA and the availability of every
 once. History can't go stale either: old turns keep only the caller's words and the final
 reply, and the state block carries the facts.
 
-**5. How do you prevent duplicates?**
+**5. How do you prevent duplicate tool calls or duplicate orders?**
 Code makes every action safe to repeat: changes are versioned, and IDs are created once.
 - `version` goes up on every successful change; failed calls and repeats of the same value
   change nothing.
@@ -107,7 +109,7 @@ Code makes every action safe to repeat: changes are versioned, and IDs are creat
 
 ### Context and reliability
 
-**6. How do you keep the menu out of the prompt?**
+**6. How do you keep the 100+ item menu out of the main prompt?**
 It's only reachable through tools: the 144-item menu (1,728 option rows) is never in the
 prompt. The model uses `search_menu` (top 5 matches, with the best match's option groups)
 and `get_item_details`, and must look a dish up before asking about its options (added
@@ -115,13 +117,13 @@ after a real call where it asked about a drink the menu doesn't offer). It can't
 ID: `add_item` rejects unknown items and options, missing required options and min/max
 violations.
 
-**7. How do you manage history and context size?**
+**7. How do you manage conversation history and context size?**
 The order lives in state, so history can be short. The prompt is fixed rules + the CURRENT
 STATE block (a few lines). History keeps the last 8 turns as the caller's words and the agent's final reply only; tool calls and results
 from earlier turns are dropped, because their effect is already in the state. Trimming
 history can't lose the order.
 
-**8. How do you handle invalid output and timeouts?**
+**8. What happens when a model returns invalid output or times out?**
 A failure never changes the order: bad output comes back as an error the model can fix,
 timeouts end in "ممكن تعيد؟", and code guards check every reply.
 - Invalid tool calls (unknown tool, broken JSON, wrong arguments) become an error result the
@@ -140,7 +142,7 @@ timeouts end in "ممكن تعيد؟", and code guards check every reply.
     `request_human` (a human is never refused).
   Both are logged with the rejected draft.
 
-**9. Which decisions are deterministic and which are the LLM's?**
+**9. Which decisions are deterministic, and which use the LLM?**
 Anything that must be right every time is code; understanding and wording are the LLM's.
 
 | Code (same answer every time) | LLM |
@@ -153,7 +155,7 @@ Anything that must be right every time is code; understanding and wording are th
 | Handoff summary and WhatsApp text | When to offer a human |
 | Numbers and IDs for TTS | |
 
-**10. What would you improve before real customers?**
+**10. What would you improve before using this with real customers?**
 Real data and integrations, real Saudi speech on phone audio, and speed. In detail:
 
 *Data and integrations*
