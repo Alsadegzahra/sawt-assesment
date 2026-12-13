@@ -40,7 +40,7 @@ LETTERS = {"A": "إيه", "B": "بي", "C": "سي", "D": "دي", "E": "إي", "F
 LOANWORDS = {"برجر": "برقر"}
 
 # Place names the way Riyadh says them (TTS text only, like LOANWORDS). Olaya is "al-Olayya"
-# with a doubled y; the shadda asks TTS for it. Candidate: confirmed by ear, see 13-testing.
+# with a doubled y; the shadda asks TTS for it (confirmed by ear, see docs/notes/13-testing.md).
 PLACE_NAMES = {"العليا": "العليّا"}
 
 GROUP_SIZE = 3
