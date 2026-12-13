@@ -230,3 +230,6 @@ out/
 
 # My own recorded voice clips (real speech; never commit)
 samples/real/
+
+# macOS folder metadata
+.DS_Store
