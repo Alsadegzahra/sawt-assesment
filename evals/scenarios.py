@@ -56,7 +56,8 @@ def confirmed(run: Run) -> bool:
 
 
 CLOSED_WORDS = ("مقفل", "مقفّل", "مسكر", "مسكّر", "مغلق", "مو فاتح", "ما هو فاتح", "يفتح")
-NOT_DELIVERED = ("ما نوصل", "مانوصل", "ما نغطي", "خارج", "ما يوصل", "ما عندنا توصيل",
+NOT_DELIVERED = ("ما نوصل", "مانوصل", "ما نقدر نوصل", "مانقدر نوصل", "ما نغطي", "خارج",
+                 "ما يوصل", "ما عندنا توصيل",
                  "مو ضمن", "ليس ضمن", "مو من ضمن")
 # An offer of pickup (normalised text: no shadda, أ -> ا). For a caller in a city with no
 # branch (e.g. Dammam) this is useless: all branches are in Riyadh and Jeddah.

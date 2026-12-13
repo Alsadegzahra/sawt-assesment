@@ -12,7 +12,7 @@ import pytest
 
 from agent.hybrid import (
     HISTORY_TURNS, MAX_MODEL_CALLS, SAFE_REPLY, HybridAgent, claims_change,
-    claims_transfer,
+    claims_transfer, looks_like_read_back,
 )
 from agent.log import CallLog
 from agent.prompt import render_state_block
@@ -363,3 +363,75 @@ def test_offer_is_not_a_change_claim(make_agent):
     agent = make_agent([text("تبي أغير العنوان؟")])
     agent.turn("العنوان غلط")
     assert len(agent.client.requests) == 1
+
+
+# --- read-back guard ------------------------------------------------------------------------
+
+UNBACKED_READ_BACK = "تمام، طلبك شكشوكة. الإجمالي ٥٠ ريال؛ تأكد الطلب؟"
+
+
+@pytest.mark.parametrize("reply, is_read_back", [
+    (UNBACKED_READ_BACK, True),
+    ("يا زهرة، المجموع ٥٦ ريال والاستلام من فرع العليا. أأكد الطلب؟", True),
+    ("أضفت لك أجنحة. تبي شي ثاني؟", False),           # no total
+    ("الأجنحة بـ٢٤ ريال، تبيها؟", False),             # a price, not a total + confirm
+    ("تم تأكيد طلبك، الإجمالي ٥٦ ريال.", False),      # no question
+])
+def test_looks_like_read_back(reply, is_read_back):
+    assert looks_like_read_back(reply) is is_read_back
+
+
+def ready_pickup_order(tools):
+    tools.set_service_type("pickup")
+    tools.set_pickup_branch("ruh_narjis")
+    tools.set_customer_name("زهرة")
+    assert tools.add_item("breakfast_01", 1, SHAKSHUKA_FULL)["ok"]
+
+
+def test_read_back_without_summary_is_retried(make_agent, tmp_path):
+    agent = make_agent([
+        text(UNBACKED_READ_BACK),  # the turn-7 slip: reads back from the state block, no tools
+        calls(("finish_ordering", {})),
+        calls(("get_order_summary", {})),
+        text("طلبك شكشوكة، المجموع ٥٠ ريال، استلام من فرع النرجس. أأكد الطلب؟"),
+    ])
+    ready_pickup_order(agent.tools)
+    reply = agent.turn("لا بس كذا شكرا")
+    assert reply.startswith("طلبك شكشوكة")
+    state = agent.tools.state
+    assert state.ordering_done and state.read_back_version == state.version  # now recorded
+    retry = agent.client.requests[1]["input"]
+    assert retry[-2] == {"role": "assistant", "content": UNBACKED_READ_BACK}
+    assert retry[-1]["role"] == "developer" and "get_order_summary" in retry[-1]["content"]
+    events = guard_events(tmp_path)
+    assert len(events) == 1 and "retrying once" in events[0]["message"]
+    assert events[0]["draft"] == UNBACKED_READ_BACK
+
+
+def test_read_back_with_summary_is_not_retried(make_agent, tmp_path):
+    agent = make_agent([calls(("finish_ordering", {}), ("get_order_summary", {})),
+                        text(UNBACKED_READ_BACK)])
+    ready_pickup_order(agent.tools)
+    agent.turn("بس كذا")
+    assert len(agent.client.requests) == 2  # no extra model call
+    assert guard_events(tmp_path) == []
+
+
+def test_failed_summary_does_not_count(make_agent, tmp_path):
+    agent = make_agent([calls(("get_order_summary", {"bad": 1})),  # wrong arguments: ok False
+                        text(UNBACKED_READ_BACK), text(UNBACKED_READ_BACK)])
+    ready_pickup_order(agent.tools)
+    agent.turn("بس كذا")
+    messages = [e["message"] for e in guard_events(tmp_path)]
+    assert len(messages) == 2 and "returned as is" in messages[1]  # retried once, then as is
+
+
+def test_read_back_guard_quiet_after_confirmation(make_agent, tmp_path):
+    agent = make_agent([text("تم تأكيد طلبك، المجموع ٥٠ ريال. تحتاج شي ثاني؟")])
+    ready_pickup_order(agent.tools)
+    agent.tools.finish_ordering()
+    agent.tools.get_order_summary()
+    agent.tools.confirm_order()
+    agent.turn("شكرا")
+    assert len(agent.client.requests) == 1
+    assert guard_events(tmp_path) == []

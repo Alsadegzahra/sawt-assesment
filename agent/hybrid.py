@@ -12,12 +12,14 @@ One caller turn:
 At most MAX_MODEL_CALLS model calls per turn. Any failure ends in SAFE_REPLY and
 leaves the state as the successful tool calls left it.
 
-Two guards check the reply before it is returned (so before TTS would speak it):
+Three guards check the reply before it is returned (so before TTS would speak it):
   - change claim: the reply says the order was changed but the version did not move
     this turn -> retry the model once with a correction
+  - read-back claim: the reply gives a total and asks to confirm, but get_order_summary
+    did not succeed this turn -> retry the model once with a correction
   - transfer claim: the reply says "بحولك" but no handoff is recorded -> call
     request_human from code (a human is never refused)
-Both are logged as `guard` events.
+All are logged as `guard` events.
 """
 import json
 import re
@@ -46,11 +48,13 @@ class HybridAgent:
         self.specs = build_tool_specs()
         self.tool_names = {spec["name"] for spec in self.specs}
         self.history: list[list[dict]] = []  # one list of input items per finished turn
+        self.ok_tools_this_turn: set[str] = set()  # tools that succeeded in the current turn
 
     def turn(self, user_text: str) -> str:
         self.log.user(user_text)
         current = [{"role": "user", "content": user_text}]
         version_before = self.tools.state.version
+        self.ok_tools_this_turn = set()
 
         reply = self._respond(current)
         if claims_change(reply) and self.tools.state.version == version_before:
@@ -61,6 +65,15 @@ class HybridAgent:
             reply = self._respond(current)
             if claims_change(reply) and self.tools.state.version == version_before:
                 self.log.guard("retry still claims a change without a tool; returned as is",
+                               draft=reply)
+        if self._unbacked_read_back(reply):
+            self.log.guard("reply read the order back without get_order_summary this turn; "
+                           "retrying once", draft=reply)
+            current.append({"role": "assistant", "content": reply})
+            current.append({"role": "developer", "content": READ_BACK_CORRECTION})
+            reply = self._respond(current)
+            if self._unbacked_read_back(reply):
+                self.log.guard("retry still reads back without get_order_summary; returned as is",
                                draft=reply)
         self._guard_transfer_claim(reply, user_text)
 
@@ -97,6 +110,12 @@ class HybridAgent:
             return SAFE_REPLY
         self.log.error(f"stopped after {MAX_MODEL_CALLS} model calls in one turn")
         return SAFE_REPLY
+
+    def _unbacked_read_back(self, reply: str) -> bool:
+        """A read-back the caller would hear, but code never recorded (so confirm would fail).
+        Not after confirmation: "تم تأكيد طلبك، المجموع ..." is a receipt, not a read-back."""
+        return (looks_like_read_back(reply) and self.tools.state.status != "confirmed"
+                and "get_order_summary" not in self.ok_tools_this_turn)
 
     def _guard_transfer_claim(self, reply: str, user_text: str) -> None:
         """If the reply tells the caller they are being transferred but no handoff is recorded,
@@ -157,6 +176,8 @@ class HybridAgent:
                         result = {"ok": False, "error": f"tool failed: {type(e).__name__}: {e}"}
 
         self.log.tool(name, args, result)
+        if result.get("ok"):
+            self.ok_tools_this_turn.add(name)
         return {key: result[key] for key in ("ok", "error", "data", "next_needed") if key in result}
 
 
@@ -194,3 +215,22 @@ def claims_change(reply: str) -> bool:
         if not any(before.endswith(word) for word in OFFER_BEFORE):
             return True
     return False
+
+
+READ_BACK_CORRECTION = (
+    "Correction from code: your reply reads the order back (a total and a confirm question), "
+    "but get_order_summary was not called in this turn, so the read-back is not recorded and "
+    "the order cannot be confirmed. If the caller is done ordering, call finish_ordering if "
+    "needed, then get_order_summary, and read back from its result. Otherwise reply again "
+    "without a total and without asking to confirm."
+)
+
+# A read-back: a total word followed by a number, plus a confirm question (normalised text).
+TOTAL_WITH_NUMBER = re.compile(r"(الاجمالي|المجموع|الحساب|المبلغ|total)\D{0,25}\d")
+CONFIRM_WORD = re.compile(r"اكد|تاكيد|اثبت|ثبت|اعتمد")
+
+
+def looks_like_read_back(reply: str) -> bool:
+    asks = "؟" in reply or "?" in reply
+    text = normalize(reply)
+    return asks and bool(TOTAL_WITH_NUMBER.search(text)) and bool(CONFIRM_WORD.search(text))

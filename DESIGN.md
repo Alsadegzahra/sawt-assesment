@@ -144,9 +144,12 @@ timeouts end in "ممكن تعيد؟", and code guards check every reply.
 - Guards check every reply before it is returned (so before TTS speaks it):
   - **Change claim**: the reply says "غيّرت / شلت / أضفت…" but the version didn't move →
     retry the model once with a correction.
+  - **Read-back claim**: the reply gives a total and asks "تأكد الطلب؟" but `get_order_summary`
+    didn't succeed this turn → retry once with a correction. Found in a real-voice call: the
+    model read the total from the state block, so code never recorded the read-back.
   - **Transfer claim**: the reply says "بحولك" but no handoff is recorded → code calls
     `request_human` (a human is never refused).
-  Both are logged with the rejected draft.
+  All are logged with the rejected draft.
 
 **9. Which decisions are deterministic, and which use the LLM?**
 Anything that must be right every time is code; understanding and wording are the LLM's.
@@ -217,6 +220,7 @@ only after a successful send, and confirm only after a read-back.
 | After prompt fixes + transfer guard, 3× | 26/27 | Found: "أعدّل التوصيل" said without calling the tool |
 | After location rule + change-claim guard, 3× | 27/27 | The guard fired once and caught a real case |
 | Sun 13 Dec: baseline → two new prompt rules, 3× each | 27/27 → 27/27 | Look a dish up before asking options; lone "E" = "إي". Kept (no worse) |
+| Sun 13 Dec: baseline → read-back guard, 3× each | 27/27 → 27/27 | First scored 25/27: an out_of_zone check missed "ما نقدر نوصل" (a correct reply). Check fixed, **both runs re-scored**. Kept |
 
 Later runs with stricter checks found two more issues: an out-of-zone check bug, and the
 agent offering pickup to a caller in Dammam (no branch there). Both are fixed; out_of_zone

@@ -14,6 +14,7 @@
 | WhatsApp mock fails | Order still valid; read details aloud | Code |
 | AI says "بحولك" (transfer) without calling request_human | Code guard calls request_human itself and logs a `guard` event. It runs before the reply is returned (so before TTS: the caller has not heard it yet). Calling it rather than retrying is fine because a human is never refused, and the model was about to promise one | Code |
 | AI says it changed the order ("أعدّل", "غيّرت", "شلت", "أضفت"...) but the version did not change this turn | Code guard retries the model once with a correction before returning the reply; logs a `guard` event (and another if the retry still claims a change) | Code |
+| AI reads the order back (a total + "تأكد الطلب؟") without calling get_order_summary this turn | Code guard retries the model once with a correction; logs a `guard` event (and another if the retry still does it). Without it the caller hears a read-back that code never recorded, and confirm later fails | Code |
 
 ## Principle
 A failure never changes the order by itself. The state only changes through a successful, validated tool call.
