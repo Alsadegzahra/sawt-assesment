@@ -217,13 +217,15 @@ agent offering pickup to a caller in Dammam (no branch there). Both are fixed; o
 passed 3/3 after the fix. `gpt-6-luna` is faster (2.9 vs 4.2–4.6 s per turn) but passed
 21/27, so `gpt-6.2-sol` stays the default. All results are in `evals/results/`.
 
-**Real voice.** My 11-clip demo call (my own recordings, OpenAI STT/TTS) completed 3 of 4
-times: read-back 94 SAR, switch to pickup at Olaya with the wings flagged unavailable, 56 SAR,
-order ID; about 6 s per turn. Line 08 shows recovery from an STT error: "خلها استلام" was
-heard as "خليها السلام", and the agent still switched to pickup. In the fourth run STT
-returned line 08 in Amharic script (probably set off by the English "Actually" at the start
-of the clip); the agent asked to repeat instead of guessing, but the scripted clips can't
-repeat, so the call ended as a delivery order. Details in
+**Real voice.** My 11-clip demo call (my own recordings, OpenAI STT/TTS) completed 6 of 7
+runs since the two prompt rules (6 of 8 counting the very first run, with the old clips and
+prompt): read-back 94 SAR, switch to pickup at Olaya with the wings flagged unavailable,
+56 SAR, order ID; about 6–7 s per turn. Line 08 shows recovery from an STT error: "خلها
+استلام" was often heard as "خليها السلام", and the agent still switched to pickup. The one
+failure since the rules: line 08 started with the English "Actually", and STT returned it in
+Amharic script; the agent asked to repeat, but the scripted clips can't, so the call ended
+as a delivery order. I re-recorded line 08 with "actually" mid-sentence, and it then
+completed 3 of 3 runs (heard as "اكشري", in Arabic script). Details in
 [docs/notes/13-testing.md](docs/notes/13-testing.md).
 
 **Release rule.** A change is kept if it is no worse than a fresh baseline run with the same
