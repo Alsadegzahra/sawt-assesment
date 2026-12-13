@@ -17,7 +17,8 @@ Important caveat: most numbers below are **reported by the model developers**. S
 
 **Evidence**
 - Lowest average error on the Open Universal Arabic ASR Leaderboard (macro-average over six test sets): 22.85% WER, 8.37% CER, ahead of the open models it was compared with and of Speechmatics Melia 1 (23.51% WER) and ElevenLabs Scribe v2 (24.54% WER). The Speechmatics and ElevenLabs figures were measured by IFM. [2]
-- **Lowest on average, not on every test set.** On SADA (Saudi dialect broadcast speech), the test set closest to our callers, the best system in the card's table is **Audar-ASR-V1-Turbo: 28.92% WER / 13.40% CER, vs 30.85% / 14.33% for Jais-ASR**. [2] (The card's table has flattened headers; the column-to-model mapping is read by position, but the average row matches the headline figures, which supports it.)
+- **Lowest on average, not on every test set.** On SADA (Saudi dialect broadcast speech), the test set closest to our callers, the best system in the card's table is **Audar-ASR-V1-Turbo: 28.92% WER / 13.40% CER, vs 30.85% / 14.33% for Jais-ASR**. [2] (The card's table has flattened headers; the column-to-model mapping is read by position, but the average row matches the headline figures, which supports it.) Audar's own card gives the same 28.92% on SADA. [13]
+- **Why Audar is not my alternative:** its weights are downloadable, but under the AudarAI Community License v1.0, which its authors call "not an unrestricted open-source license". Commercial use is allowed only for small companies (under 50 staff, under USD 2M annual revenue, under USD 250K revenue from products using the model), and hosted or API use needs a separate enterprise licence. [13] If Sawt could get that licence, I'd add it to the benchmark for its Saudi strength.
 - On code-switched recordings: 35.4% WER vs 37.1% for ElevenLabs and 45.9–48.8% for other open models. [1]
 - Developer-reported. The leaderboard covers read, broadcast and conversational dialect speech, but not restaurant phone calls.
 
@@ -26,7 +27,7 @@ Important caveat: most numbers below are **reported by the model developers**. S
 - Supports vLLM serving. [1] Real-time/streaming latency: **not published; must be measured**.
 
 **How I would test it**
-- **Data:** (a) SADA, about 667 hours of Saudi TV speech from 57 shows, mostly Saudi dialects [3]; (b) SaudiTalk (multi-source Saudi dialect speech), **unverified: I couldn't find a paper or official page for it**; (c) our own set: 100+ short Saudi restaurant-call clips recorded at phone quality (8 kHz), with menu items, quantities, areas, digits, national address codes and code-switching.
+- **Data:** (a) SADA, about 667 hours of Saudi TV speech from 57 shows, mostly Saudi dialects [3]; (b) Saudi ASWAT: spontaneous Saudi conversations recorded by fieldworkers on participants' own devices, covering Najdi, Eastern, Hijazi, Northern and Southern varieties (target size 2,500 hours) [12]. **Unverified**: how much is collected so far, whether it is public, under what licence, and whether it has a test split; I could read only the abstract; (c) our own set: 100+ short Saudi restaurant-call clips recorded at phone quality (8 kHz), with menu items, quantities, areas, digits, national address codes and code-switching.
 - **Metrics:** WER and CER after the same normalisation our agent uses (diacritics, أ/ا, ة/ه, digits); **key-information accuracy** (dish, quantity, size, area, code correct?) which matters more than WER for ordering; latency per utterance and real-time factor.
 - **Edge cases:** Najdi vs Hijazi vs Gulf speakers; Arabic vs Western digits; English words (large, meal, sauce); noisy background; very short answers ("إيه", "لا").
 - **Pass criteria (proposed):** key-information accuracy ≥ 95% on our set; no worse than our current hosted STT on the same clips; latency under ~1 s per short utterance on the target GPU.
@@ -72,7 +73,7 @@ Main source: the official model card [5]. The release date is from [11]; the car
 **How I would test it**
 - **Data:** our existing evaluation set (9 scenarios: delivery→pickup, location change, change after total, early info + corrections, complaint + human mid-order, info-only, out of zone, closed branch, cancel), run 5× each, plus Saudi short-answer and code-switching cases.
 - **Metrics:** scenario pass rate; tool-call accuracy (right tool, valid arguments, no hallucinated item IDs); invalid-output rate; guard events (claimed a change without a tool); time to first token; tokens/second; turns per order.
-- **Pass criteria (proposed):** matches the current hosted model's pass rate (27/27 on our set); zero invented prices; invalid tool calls < 2%; time to first token under ~500 ms on the target GPU.
+- **Pass criteria (proposed):** no worse than gpt-6.2-sol on a fresh baseline run with the same checks (same scenarios and the same `--repeat` count, run right before); zero invented prices; invalid tool calls < 2%; time to first token under ~500 ms on the target GPU.
 
 **Alternative considered: Qwen3.5-9B (open weights)**
 - Strong general and tool-calling ecosystem; slightly higher on AraGen v3 (55.7 vs 55.0). [5]
@@ -130,3 +131,5 @@ Main source: the official model card [5]. The release date is from [11]; the car
 [9] "Habibi: Laying the Open-Source Foundation of Unified-Dialectal Arabic Speech Synthesis" (arXiv 2601.13802) — https://arxiv.org/abs/2601.13802
 [10] Saudi XTTS-v2 model card — https://huggingface.co/Rabe3/saudi-xtts-v2
 [11] "Jais 3 Explained" (third-party blog; used only for the release date and GGUF file sizes) — https://miraflow.ai/blog/jais-3-explained-open-arabic-llm-375b-moe-benchmarks-2026
+[12] Alharbi et al., "Saudi ASWAT: A Large-Scale Corpus of Spontaneous Saudi Arabic Speech", LREC 2026 — https://aclanthology.org/2026.lrec-1.124/
+[13] Hugging Face model card, audarai/Audar-ASR-V1-Turbo — https://huggingface.co/audarai/Audar-ASR-V1-Turbo; licence — https://www.audarai.com/license/audarai-community-license-v1.0/
