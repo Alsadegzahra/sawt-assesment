@@ -1,0 +1,211 @@
+# Design
+
+One rule shapes everything: **anything that must be correct every time is code; language
+and understanding is the LLM.** The LLM understands the caller and talks. Code owns the
+order, the prices, the validation and the next step.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[Caller audio] --> STT[STT<br/>OpenAI or ElevenLabs]
+    STT -->|Arabic text| AG[LLM agent<br/>gpt-6.2-sol]
+    AG <-->|function calls| T[Tools<br/>validate, then change]
+    T <--> S[(Order state)]
+    S --> C[Fresh calculation<br/>branch, fee, ETA, prices,<br/>problems, next step]
+    C -->|CURRENT STATE + NEXT NEEDED<br/>rebuilt every model call| AG
+    AG -->|reply| G[Guards<br/>change claim, transfer claim]
+    G --> P[Pronunciation prep<br/>numbers, IDs, times]
+    P --> TTS[TTS<br/>OpenAI or ElevenLabs]
+    TTS --> B[Reply audio]
+    T -.-> W[Mock WhatsApp outbox]
+    T -.-> L[Call log .jsonl]
+```
+
+| Part | Code | What it does |
+|---|---|---|
+| Order state | `restaurant/state.py` | Stores only facts the caller gave; `calculate()` derives everything else |
+| Tools | `restaurant/tools.py` | 18 tools; the only way the state changes |
+| Next step | `restaurant/next_step.py` | First matching rule wins; returns a code such as `ask_location` |
+| Agent loop | `agent/hybrid.py` | OpenAI Responses API with function tools; guards |
+| Prompt | `agent/prompt.py` | Fixed rules + a CURRENT STATE block rebuilt by code |
+| Voice | `voice/` | STT/TTS behind one setting each; pronunciation prep |
+
+## Journey
+
+```mermaid
+flowchart TD
+    G[Greeting] --> I{What do they need?}
+    I -->|order| SV{Delivery or pickup?}
+    I -->|question| INFO[Answer from tools:<br/>branch info, zone check, menu]
+    INFO --> I
+    I -->|complaint| CP[Log complaint → ticket ID<br/>WhatsApp ticket, offer human]
+    SV -->|delivery| LOC[Area / short code / landmark<br/>→ branch, fee, ETA]
+    SV -->|pickup| BR[Choose branch]
+    LOC --> ORD[Add dishes<br/>required options asked]
+    BR --> ORD
+    ORD --> PR{Problems?<br/>unavailable, missing option,<br/>below minimum, branch closed}
+    PR -->|yes| FIX[Fix with the caller] --> ORD
+    PR -->|no| AE{Anything else?}
+    AE -->|new dish| ORD
+    AE -->|that's all| NM[Pickup: ask name]
+    NM --> RB[Read back: items, total,<br/>fee + ETA or branch]
+    RB -->|change| CH[Change / remove item,<br/>switch service or location] --> RB
+    RB -->|new dish| ORD
+    RB -->|yes| CF[Confirm → order ID once<br/>WhatsApp confirmation]
+    RB -->|cancel| X[Cancelled]
+    ORD -. any time .-> H[Human requested<br/>→ handoff with summary]
+```
+
+The diagram shows the usual path; the caller can jump anywhere. Nothing assumes a fixed
+order: after every tool call the next step is recalculated from the state, so "switch to
+pickup" after the read-back simply means the next step is a new read-back.
+
+## The 10 questions
+
+### Architecture
+
+**1. What type of agent, and why?**
+A hybrid: one LLM agent with tools, on top of a deterministic core. The LLM understands
+loose Saudi Arabic, picks tools and words replies. Code owns the state, validation,
+prices and the next step. We compared a single free agent (natural, but the AI controls
+the flow), a state machine (reliable, but robotic), a graph (structured, but every jump
+back needs its own edge), multi-agent (overkill; handovers lose data) and platform
+workflows (state hidden). See [design/01-architecture.md](design/01-architecture.md).
+
+**2. What controls movement between steps?**
+Code. `next_step()` is a list of rules over the state; the first one that matches wins
+(e.g. no service → ask delivery or pickup; cart has a problem → fix it; not read back at
+this version → read back). Every tool result includes `next_needed`, and the prompt's
+CURRENT STATE ends with `NEXT NEEDED: …`. The LLM answers the caller first, then steers
+towards it; the prompt says NEXT NEEDED wins over general rules. The LLM still chooses
+the words and when to call a tool, so code also blocks what matters: `confirm_order`
+refuses unless the order was read back at the current version.
+
+**3. How does data flow?**
+Caller audio → STT text → agent. The agent calls tools; each tool validates, changes the
+state only on success, and returns `{ok, error, data, summary, next_needed}`. Before every
+model call, code rebuilds the CURRENT STATE block from the state. The final reply passes
+the guards, then pronunciation prep (in code), then TTS. Every tool call, reply, guard
+event and STT/agent/TTS time goes to a JSON-lines call log.
+
+**4. How do you prevent stale data?**
+The state stores only facts the caller gave (service type, area, branch, cart lines, name).
+Branch, fee, ETA, unit prices, totals, availability and problems are never stored; they are
+calculated fresh by `calculate()` every time. Changing the area from Narjis to Sahafa
+therefore changes the branch, fee (10 → 12), ETA and the availability of every cart line at
+once. History can't go stale either: old turns keep only the caller's words and the final
+reply, and the state block carries the facts.
+
+**5. How do you prevent duplicates?**
+- `version` goes up on every successful change; failed calls and repeats of the same value
+  change nothing.
+- `confirm_order` works only if the order was read back at the current version, and creates
+  the `order_id` once; confirming again returns the same ID.
+- `log_complaint` returns the same ticket if called again; each WhatsApp event is sent once.
+- Quantity changes go through `update_item` on the existing line, not a second line.
+- Line IDs are never reused, so "line 2" always means the same line.
+
+### Context and reliability
+
+**6. How do you keep the menu out of the prompt?**
+The 144-item menu (1,728 option rows) is never in the prompt. The model reaches it only
+through `search_menu` (top 5 matches, with the best match's option groups) and
+`get_item_details`. It can't invent an ID: `add_item` rejects unknown items and options,
+missing required options and min/max violations.
+
+**7. How do you manage history and context size?**
+The prompt is fixed rules + the CURRENT STATE block (a few lines). History keeps the last
+8 turns as the caller's words and the agent's final reply only; tool calls and results
+from earlier turns are dropped, because their effect is already in the state. Trimming
+history can't lose the order.
+
+**8. How do you handle invalid output and timeouts?**
+- Invalid tool calls (unknown tool, broken JSON, wrong arguments) become an error result the
+  model sees and can correct; nothing changes.
+- LLM timeout 10 s with 1 retry; then a safe reply ("ممكن تعيد؟"), state untouched.
+- At most 6 model calls per turn, then the safe reply.
+- STT fails or hears nothing → the agent is not called; the caller is asked to repeat.
+  TTS fails → the reply text is kept and logged.
+- WhatsApp fails → the order stays confirmed; the agent reads the details aloud.
+- Guards check every reply before it is returned (so before TTS speaks it):
+  - **Change claim**: the reply says "غيّرت / شلت / أضفت…" but the version didn't move →
+    retry the model once with a correction.
+  - **Transfer claim**: the reply says "بحولك" but no handoff is recorded → code calls
+    `request_human` (a human is never refused).
+  Both are logged with the rejected draft.
+
+**9. Which decisions are deterministic and which are the LLM's?**
+
+| Code (same answer every time) | LLM |
+|---|---|
+| Prices, fees, totals, ETA, delivery minimum | Understanding what the caller means |
+| Branch from location; availability per branch | Matching loose words to dishes |
+| Required options, min/max, quantity 1–20 | Choosing which tool to call |
+| Opening hours (mock clock) | Wording replies in Saudi Arabic |
+| Next step, read-back rule, order ID once | Small talk and questions |
+| Handoff summary and WhatsApp text | When to offer a human |
+| Numbers and IDs for TTS | |
+
+**10. What would you improve before real customers?**
+- **Latency.** A voice turn takes about 5–12 s today (STT 1–3 s, agent 2–8 s, TTS 1–4 s).
+  Streaming TTS, sentence-by-sentence replies and fewer model round trips come first.
+- **Real Saudi speech.** The STT has only been tried on synthetic audio; it heard "النرجس"
+  as "المرجس" once. Needs real recorded clips, plus spoken short codes.
+- **Real data.** Fees, ETAs, zones and hours are mock values; branch hours have no holidays.
+- **Real integrations**: telephony, WhatsApp Business API, a real handoff and an order system.
+- **Guard coverage.** The guards use word lists, so other phrasings can slip through; a
+  "misunderstood twice → offer a human" counter is planned but not built.
+- **Allergens** aren't in the data; the agent says so and offers a human.
+- More evaluation runs, and production monitoring of the call logs.
+
+## Reliability evidence
+
+Nine scripted scenarios run against the real API (`evals/`). The checks look at facts (final
+state, state after each turn, tool calls, outbox), not wording, plus four checks on every
+scenario: no API errors, every "N ريال" said appears in a tool result, "sent on WhatsApp"
+only after a successful send, and confirm only after a read-back.
+
+| Run | Result | What changed |
+|---|---|---|
+| First run, 1× each | 7/9 | Found: "anything else?" asked instead of a read-back; "بحولك" said without calling `request_human` |
+| After prompt fixes + transfer guard, 3× | 26/27 | Found: "أعدّل التوصيل" said without calling the tool |
+| After location rule + change-claim guard, 3× | 27/27 | The guard fired once and caught a real case |
+
+Later runs with stricter checks found two more issues: an out-of-zone check bug, and the
+agent offering pickup to a caller in Dammam (no branch there). Both are fixed; out_of_zone
+passed 3/3 after the fix. `gpt-6-luna` is faster (2.9 vs 4.2–4.6 s per turn) but passed
+21/27, so `gpt-6.2-sol` stays the default. All results are in `evals/results/`.
+
+**Release rule.** A change is kept if it is no worse than a fresh baseline run with the same
+checks, both `--repeat 3` on the same model and settings. Not a fixed 27/27: the model
+varies, and new checks can find old problems, so the baseline is rerun right before
+measuring a change.
+
+## Mock data and assumptions
+
+The menu CSV was provided. Everything else is mock data we made (`data/zones.json`):
+
+| Value | Choice | Why |
+|---|---|---|
+| Branches | 4 (3 Riyadh, 1 Jeddah), with address and hours | From the menu's availability columns |
+| Delivery zones | 16 areas, 4 per branch, 3–4 spelling aliases each | Saudi spelling differences (ة/ه, ال, English) |
+| Fee | 10–15 SAR | Rises with distance |
+| ETA | 30–45 min delivery, 15 min pickup | Prep + travel |
+| Minimum order | 30 SAR, delivery only | Small orders cover delivery cost |
+| National address short codes | 9 fake codes | Test letters and digits |
+| Payment | Not handled (pay on delivery/pickup) | Not in the brief |
+| Caller number | Mock caller ID | Real call systems know the number |
+
+Some values exist to create test cases (e.g. Shakshuka is not available at Olaya). They are
+realistic estimates, not real restaurant data.
+
+## Why we skipped the Graph spike
+
+The plan was to spike both the hybrid and a graph (LangGraph) on the same foundation. The
+hybrid spike passed the full test against the real API first: Shakshuka flagged at Olaya,
+fee 0 after switching to pickup, read-back before confirm, every spoken price from tools,
+one order ID. Non-linear journeys work because the next step is recalculated from state
+after every tool call. A graph would need extra edges for every jump back, and the 2.5 hours
+were better spent on the remaining features and voice. The useful part of the graph idea
+is kept: the next step is deterministic code, not the LLM's choice.

@@ -8,7 +8,7 @@ Missing: delivery zones, fees, ETAs, branch addresses, hours, order IDs.
 - 4 branches with address, hours, pickup prep time
 - 16 areas (4 per branch) with aliases, fee, ETA
 - Minimum delivery order 30 SAR
-- 8 fake national address short codes
+- 9 fake national address short codes
 
 ## Assumptions (for DESIGN.md)
 | Value | Choice | Why |
@@ -18,7 +18,7 @@ Missing: delivery zones, fees, ETAs, branch addresses, hours, order IDs.
 | Minimum | 30 SAR | Small orders cover delivery cost |
 | Areas | 4 per branch, one branch each | Simple, testable; overlap = future |
 | Aliases | 3-4 per area | Saudi spelling differences (ة/ه, ال, English) |
-| Short codes | 8 fake | Test digits, letters, read-back |
+| Short codes | 9 fake | Test digits, letters, read-back |
 | Pickup prep | 15 min | Typical |
 
 Honest note: values are realistic estimates, not real restaurant data. Some exist to create test cases (e.g. Shakshuka not available at Olaya).
