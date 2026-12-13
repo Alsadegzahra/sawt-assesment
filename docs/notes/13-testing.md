@@ -93,6 +93,10 @@ Same LLM (OpenAI) in both; compare voice layers only. Include national address c
   - Fix: a **read-back guard** in `agent/hybrid.py`. If a reply has a total with a number and a confirm question, but `get_order_summary` did not succeed this turn (and the order isn't confirmed yet), the model is retried once with a correction; logged as `guard`. 9 offline tests.
   - Release rule: full eval `--repeat 3`, baseline 20261213-122602 (27/27) vs with the guard 20261213-162843: first scored 25/27, both failures in out_of_zone where the agent correctly said "فما نقدر نوصل" but the check only accepted "ما نوصل", "خارج"… The guard never fired in any eval run. I added "ما نقدر نوصل" to the check and **re-scored both runs** from their saved replies: 27/27 vs 27/27, so the guard is kept. Noted in both result files.
   - Line 09 re-recorded as "طيب شيل الأجنحة، وبس كذا", so the caller says "done" right after removing the wings. 11-clip call run 3 times with the guard: **completed 3/3** (94 → Olaya with the wings flagged → 56 → orders 158416, 712106, 358627; logs `logs/20261213-163520.jsonl`, `-163643.jsonl`, `-163758.jsonl`; 6.6–7.3 s per turn, slowest 10.6 s). The guard didn't fire: turn 7 used the tools each time. Line 08 was Arabic script each time; استلام heard correctly 2/3.
+- Sun 13 Dec, TTS findings from listening to the real-voice runs (OpenAI `gpt-4o-mini-tts`, voice sage):
+  - The audio sometimes cuts off the last sentence (e.g. "أأكد لك الطلب؟") although it is in the reply text. Next: find whether TTS or playback drops it; send long replies to TTS sentence by sentence.
+  - "العليا" is pronounced differently from run to run, even with the "العليّا" respelling. Next: test more spellings or a Saudi-specific TTS; callers need consistent place names.
+  - The speaking pace varies: sometimes too slow or unclear, sometimes faster. Next: set a fixed speed if the model supports it, and test with Saudi listeners.
 
 ## My notes
 

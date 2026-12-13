@@ -8,7 +8,7 @@ The agent is live and taking real orders. The restaurant asks for a small change
 
 A prompt edit like this can change behaviour far from the family meal: the agent might offer the add-on twice, offer it on every order, skip the read-back, call the wrong tool, or sound worse in Arabic. The worst outcome for a restaurant is **a customer getting the wrong order or the wrong price**, so the product is built around preventing that first.
 
-## The product: Safe Release
+## The product: a safe way to change a live agent
 
 A tool for **Sawt's operations and product team** to change a live agent, test it against what already works, release it to a small share of calls, and undo it in one click. The restaurant only sends the request; it never edits the agent directly.
 
