@@ -3,14 +3,20 @@
     uv run python -m voice.cli samples/caller/delivery_to_pickup     # a folder: one file per turn
     uv run python -m voice.cli my_turn.m4a                           # a single turn
     uv run python -m voice.cli FOLDER --stt elevenlabs --tts openai  # override .env providers
+    uv run python -m voice.cli FOLDER --play --step                  # demo: hear both sides, Enter per turn
 
 Files in a folder are taken in name order (01.mp3, 02.mp3, ...). Replies are saved to
 out/voice-<timestamp>/ (00-greeting.mp3, 01-reply.mp3, ...). The tool log, the state
 after each turn, and STT / agent / TTS times are printed; everything is also in
 logs/<timestamp>.jsonl.
+
+--play plays the caller's clip before each turn and the agent's reply after it (macOS
+`afplay`), so a viewer hears both sides. --step waits for Enter before each turn.
 """
 import argparse
 import os
+import shutil
+import subprocess
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -41,6 +47,15 @@ def audio_files(path: Path) -> list[Path]:
     raise SystemExit(f"no audio files found at {path}")
 
 
+def turn_header(number: int, name: str) -> str:
+    return f"── Turn {number} ── ({name})"
+
+
+def play(path: Path, run=subprocess.run) -> None:
+    """Play an audio file and wait until it ends (macOS afplay). `run` is swappable for tests."""
+    run(["afplay", str(path)], check=False)
+
+
 def save(audio: bytes | None, path: Path) -> str:
     if audio is None:
         return "(no audio: TTS failed, see log)"
@@ -53,7 +68,12 @@ def main() -> None:
     parser.add_argument("path", type=Path, help="audio file, or a folder with one file per turn")
     parser.add_argument("--stt", choices=PROVIDERS, help="override STT_PROVIDER")
     parser.add_argument("--tts", choices=PROVIDERS, help="override TTS_PROVIDER")
+    parser.add_argument("--play", action="store_true",
+                        help="play the caller's clip, then the agent's reply, for each turn (macOS)")
+    parser.add_argument("--step", action="store_true", help="wait for Enter before each turn")
     args = parser.parse_args()
+    if args.play and not shutil.which("afplay"):
+        raise SystemExit("--play needs macOS `afplay`; run without --play and open the mp3 files instead.")
 
     settings = load_settings()
     voice_settings = load_voice_settings()
@@ -73,16 +93,25 @@ def main() -> None:
 
     greeting = call.say(GREETING)
     print(f"  🔊 {save(greeting.audio, out_dir / '00-greeting.mp3')}")
+    if args.play and greeting.audio is not None:
+        play(out_dir / "00-greeting.mp3")
 
     for number, path in enumerate(files, start=1):
-        print(f"\n=== turn {number}: {path.name}")
+        print(f"\n{turn_header(number, path.name)}")
+        if args.step:
+            input("  ⏎ Enter to play the next caller turn… ")
+        if args.play:
+            play(path)
         sent_before = len(agent.tools.outbox.messages)
         result = call.handle(path)
         print(f"المتصل (STT): {result.transcript or '(nothing heard)'}")
         print(f"المطعم: {result.reply}")
         if result.spoken != result.reply:
             print(f"{GREY}  spoken: {result.spoken}{RESET}")
-        print(f"  🔊 {save(result.audio, out_dir / f'{number:02d}-reply.mp3')}")
+        reply_path = out_dir / f"{number:02d}-reply.mp3"
+        print(f"  🔊 {save(result.audio, reply_path)}")
+        if args.play and result.audio is not None:
+            play(reply_path)
         for message in agent.tools.outbox.messages[sent_before:]:
             print(f"{CYAN}  [WhatsApp → {message['to']} · {message['event']}] "
                   f"{message['text'].replace(chr(10), ' | ')}{RESET}")

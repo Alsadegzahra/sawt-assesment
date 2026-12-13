@@ -136,3 +136,15 @@ def test_provider_setting_is_case_insensitive(monkeypatch):
     monkeypatch.setenv("STT_PROVIDER", "ElevenLabs")
     monkeypatch.setenv("TTS_PROVIDER", "openai")
     assert load_voice_settings().stt_provider == "elevenlabs"
+
+
+def test_turn_header_is_easy_to_spot():
+    from voice.cli import turn_header
+    assert turn_header(3, "03.m4a") == "── Turn 3 ── (03.m4a)"
+
+
+def test_play_calls_afplay_and_waits(tmp_path):
+    from voice.cli import play
+    calls = []
+    play(tmp_path / "01.m4a", run=lambda cmd, check: calls.append((cmd, check)))
+    assert calls == [(["afplay", str(tmp_path / "01.m4a")], False)]

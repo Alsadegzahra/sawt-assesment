@@ -54,6 +54,8 @@ uv run python -m voice.cli my_turn.m4a --stt elevenlabs --tts openai
   pipeline, not real STT accuracy.
 - **Your own recordings**: one clip per caller turn in a folder (e.g. `samples/real/`, gitignored),
   named in order (`01.m4a`, `02.m4a`, …). Outside opening hours, set `MOCK_TIME=13:00` in `.env`.
+- **Demo mode**: add `--play` to hear the caller's clip and then the agent's reply for each turn
+  (macOS `afplay`), and `--step` to wait for Enter before each turn.
 
 **Same replies with both TTS voices**, to compare them:
 ```bash
