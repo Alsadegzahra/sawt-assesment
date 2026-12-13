@@ -173,8 +173,10 @@ Real data and integrations, real Saudi speech on phone audio, and speed. In deta
   one speaker (me): very short answers were misheard ("إي" → "E", "لا بس كذا" → Greek
   letters), and "خلها استلام" became "خليها السلام" every time, though the agent still
   understood from the rest of the sentence.
-- **Detect non-Arabic script in STT output** (Greek and Amharic so far): retry the STT once,
-  then ask the caller to repeat, instead of passing the text to the agent.
+- **Detect non-Arabic script in STT output.** With `language="ar"` set, OpenAI STT still
+  returned Amharic once for a clip starting with "Actually…" (an English word mid-sentence,
+  like "meal", was fine in 5 of 5 runs), and Greek once for a very short answer. I'd check
+  the transcript's script, retry STT once, then ask the caller to repeat.
 - **Spoken national address codes and STT confidence.** Understand codes when callers say them
   and read them back letter by letter; ask again when the STT is unsure (today only empty
   text is caught).
