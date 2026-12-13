@@ -75,6 +75,10 @@ Same LLM (OpenAI) in both; compare voice layers only. Include national address c
   - The same kind of English word **mid-sentence** ("meal" in line 02) came back in Arabic script ("ميل") in all 5 runs.
   - Greek script appeared once too, but on a very short Arabic answer with no English ("لا، بس كذا", first run), so short answers can trigger it as well.
   - In both cases the agent asked the caller to repeat instead of guessing. Improvement (listed in DESIGN.md Q10): detect non-Arabic script in the transcript, retry the STT once, then ask the caller to repeat.
+- Sun 13 Dec, line 08 re-recorded with "actually" in the middle ("تدري، actually غيرت رايي، خليها استلام من فرع العليا"); the same 11-clip call run 3 times (OpenAI STT/TTS, `MOCK_TIME=13:00`): **completed 3/3.** Each run read back 94 SAR, switched to pickup at Olaya with the wings flagged, read back 56 SAR and gave an order ID (934463, 459552, 965697). Logs `logs/20261213-151946.jsonl`, `-152111.jsonl`, `-152226.jsonl`.
+  - Line 08 was heard as: "تدري، اكشري غيرت رايي، خليها **استلام** من فرع العليا" / "تدري؟ عكشري غيرت رايي، خليها **سلام** من فرع العليا" / "تدري؟ اكشري غيرت رايي، خليها **السلام** من فرع العليا". Arabic script every time; "actually" became "اكشري"/"عكشري". "استلام" was heard correctly once (first time in any run) and as سلام/السلام twice; the agent switched to pickup in all three.
+  - This fits the earlier finding: the English word mid-sentence didn't trigger the wrong script. Overall the demo call has now completed 6 of 7 runs.
+  - Timing: 7.5, 6.6 and 6.3 s per turn on average (slowest turn 10.0 s).
 
 ## My notes
 
