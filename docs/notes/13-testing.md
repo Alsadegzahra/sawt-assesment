@@ -69,6 +69,7 @@ Same LLM (OpenAI) in both; compare voice layers only. Include national address c
   - Line 07 ("لا بس كذا شكراً") and line 11 ("إيه، أكّد") were heard correctly, so the "E" rule was not needed.
   - **Line 08, recovery from an STT error (kept on purpose for the demo):** "خلها استلام" was heard as "خليها السلام" / "السلامة الفرع" every time, and "Actually" once as "أكتشلي". The agent still switched to pickup at Olaya each time, using the rest of the sentence ("غيرت رايي … من فرع العليا").
   - Timing per turn (STT / agent / TTS): 0.8 / 3.2 / 2.2 = 6.2 s; 0.9 / 3.4 / 1.9 = 6.2 s; 0.9 / 3.7 / 2.0 = 6.6 s. Agent time is higher than in the failed run (2.6 s) because a completed call makes more tool calls.
+- Sun 13 Dec, fourth run of the same call (after the docs cleanup; no behaviour change; log `logs/20261213-150331.jsonl`): **did not complete as the demo order, so 3 of 4 runs completed.** STT returned line 08 in Amharic script ("አክችዉሊ ገይር ተራዬ እህሌ ሀስላም ከንጽራህ ላይያ."), even though the request sets `language="ar"`. Probably triggered by the clip starting with the English word "Actually" (in earlier runs it came out as "Actually" or "أكتشلي"). The agent didn't guess: it asked the caller to repeat. The scripted clips can't repeat, so the call went on as delivery: line 09 removed the wings, and line 11 confirmed delivery to Narjis at 66 SAR (order 503397). Correct for what the agent heard, but not the demo order. Next: re-record line 08 without "Actually"; detect non-Arabic script in STT output (improvement listed in DESIGN.md).
 
 ## My notes
 

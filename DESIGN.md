@@ -173,6 +173,8 @@ Real data and integrations, real Saudi speech on phone audio, and speed. In deta
   one speaker (me): very short answers were misheard ("إي" → "E", "لا بس كذا" → Greek
   letters), and "خلها استلام" became "خليها السلام" every time, though the agent still
   understood from the rest of the sentence.
+- **Detect non-Arabic script in STT output** (Greek and Amharic so far): retry the STT once,
+  then ask the caller to repeat, instead of passing the text to the agent.
 - **Spoken national address codes and STT confidence.** Understand codes when callers say them
   and read them back letter by letter; ask again when the STT is unsure (today only empty
   text is caught).
@@ -213,10 +215,13 @@ agent offering pickup to a caller in Dammam (no branch there). Both are fixed; o
 passed 3/3 after the fix. `gpt-6-luna` is faster (2.9 vs 4.2–4.6 s per turn) but passed
 21/27, so `gpt-6.2-sol` stays the default. All results are in `evals/results/`.
 
-**Real voice.** My 11-clip demo call (my own recordings, OpenAI STT/TTS) completed 3 out of 3
+**Real voice.** My 11-clip demo call (my own recordings, OpenAI STT/TTS) completed 3 of 4
 times: read-back 94 SAR, switch to pickup at Olaya with the wings flagged unavailable, 56 SAR,
 order ID; about 6 s per turn. Line 08 shows recovery from an STT error: "خلها استلام" was
-heard as "خليها السلام", and the agent still switched to pickup. Details in
+heard as "خليها السلام", and the agent still switched to pickup. In the fourth run STT
+returned line 08 in Amharic script (probably set off by the English "Actually" at the start
+of the clip); the agent asked to repeat instead of guessing, but the scripted clips can't
+repeat, so the call ended as a delivery order. Details in
 [docs/notes/13-testing.md](docs/notes/13-testing.md).
 
 **Release rule.** A change is kept if it is no worse than a fresh baseline run with the same
