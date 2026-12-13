@@ -66,38 +66,37 @@ pickup" after the read-back simply means the next step is a new read-back.
 ### Architecture
 
 **1. What type of agent, and why?**
-A hybrid: one LLM agent with tools, on top of a deterministic core. The LLM understands
-loose Saudi Arabic, picks tools and words replies. Code owns the state, validation,
-prices and the next step. We compared a single free agent (natural, but the AI controls
-the flow), a state machine (reliable, but robotic), a graph (structured, but every jump
-back needs its own edge), multi-agent (overkill; handovers lose data) and platform
-workflows (state hidden). See [design/01-architecture.md](design/01-architecture.md).
+A hybrid: one LLM agent with tools on top of a deterministic core, because it sounds
+natural but can't get the order wrong. The LLM understands loose Saudi Arabic, picks tools
+and words replies; code owns the state, validation, prices and the next step. The options I
+compared (free agent, state machine, graph, multi-agent, platform workflows) are in
+[design/01-architecture.md](design/01-architecture.md).
 
 **2. What controls movement between steps?**
-Code. `next_step()` is a list of rules over the state; the first one that matches wins
-(e.g. no service → ask delivery or pickup; cart has a problem → fix it; not read back at
-this version → read back). Every tool result includes `next_needed`, and the prompt's
-CURRENT STATE ends with `NEXT NEEDED: …`. The LLM answers the caller first, then steers
-towards it; the prompt says NEXT NEEDED wins over general rules. The LLM still chooses
-the words and when to call a tool, so code also blocks what matters: `confirm_order`
-refuses unless the order was read back at the current version.
+Code. `next_step()` is a list of rules over the state, and the first match wins (e.g. no
+service → ask delivery or pickup; a cart problem → fix it; not read back at this version →
+read back). Every tool result and the prompt's CURRENT STATE carry `NEXT NEEDED`; the LLM
+answers the caller, then steers towards it. Because the LLM still chooses the words and
+when to call a tool, code also blocks what matters: `confirm_order` refuses unless the
+order was read back at the current version.
 
 **3. How does data flow?**
-Caller audio → STT text → agent. The agent calls tools; each tool validates, changes the
-state only on success, and returns `{ok, error, data, summary, next_needed}`. Before every
-model call, code rebuilds the CURRENT STATE block from the state. The final reply passes
-the guards, then pronunciation prep (in code), then TTS. Every tool call, reply, guard
-event and STT/agent/TTS time goes to a JSON-lines call log.
+In one direction, and only tools write the state: audio → STT → agent ⇄ tools ⇄ state →
+guards → pronunciation prep → TTS → audio. Each tool validates, changes the state only on
+success, and returns `{ok, error, data, summary, next_needed}`; before every model call,
+code rebuilds the CURRENT STATE block from the state. Every tool call, reply, guard event
+and STT/agent/TTS time goes to a JSON-lines call log.
 
 **4. How do you prevent stale data?**
-The state stores only facts the caller gave (service type, area, branch, cart lines, name).
-Branch, fee, ETA, unit prices, totals, availability and problems are never stored; they are
-calculated fresh by `calculate()` every time. Changing the area from Narjis to Sahafa
+Nothing derived is stored, so nothing can go stale. The state keeps only facts the caller
+gave (service type, area, branch, cart lines, name); branch, fee, ETA, prices, totals,
+availability and problems are calculated fresh by `calculate()` every time. Changing the area from Narjis to Sahafa
 therefore changes the branch, fee (10 → 12), ETA and the availability of every cart line at
 once. History can't go stale either: old turns keep only the caller's words and the final
 reply, and the state block carries the facts.
 
 **5. How do you prevent duplicates?**
+Code makes every action safe to repeat: changes are versioned, and IDs are created once.
 - `version` goes up on every successful change; failed calls and repeats of the same value
   change nothing.
 - `confirm_order` works only if the order was read back at the current version, and creates
@@ -109,23 +108,29 @@ reply, and the state block carries the facts.
 ### Context and reliability
 
 **6. How do you keep the menu out of the prompt?**
-The 144-item menu (1,728 option rows) is never in the prompt. The model reaches it only
-through `search_menu` (top 5 matches, with the best match's option groups) and
-`get_item_details`. It can't invent an ID: `add_item` rejects unknown items and options,
-missing required options and min/max violations.
+It's only reachable through tools: the 144-item menu (1,728 option rows) is never in the
+prompt. The model uses `search_menu` (top 5 matches, with the best match's option groups)
+and `get_item_details`, and must look a dish up before asking about its options (added
+after a real call where it asked about a drink the menu doesn't offer). It can't invent an
+ID: `add_item` rejects unknown items and options, missing required options and min/max
+violations.
 
 **7. How do you manage history and context size?**
-The prompt is fixed rules + the CURRENT STATE block (a few lines). History keeps the last
-8 turns as the caller's words and the agent's final reply only; tool calls and results
+The order lives in state, so history can be short. The prompt is fixed rules + the CURRENT
+STATE block (a few lines). History keeps the last 8 turns as the caller's words and the agent's final reply only; tool calls and results
 from earlier turns are dropped, because their effect is already in the state. Trimming
 history can't lose the order.
 
 **8. How do you handle invalid output and timeouts?**
+A failure never changes the order: bad output comes back as an error the model can fix,
+timeouts end in "ممكن تعيد؟", and code guards check every reply.
 - Invalid tool calls (unknown tool, broken JSON, wrong arguments) become an error result the
   model sees and can correct; nothing changes.
 - LLM timeout 10 s with 1 retry; then a safe reply ("ممكن تعيد؟"), state untouched.
 - At most 6 model calls per turn, then the safe reply.
 - STT fails or hears nothing → the agent is not called; the caller is asked to repeat.
+  Garbled text → the agent asks to repeat or clarify instead of guessing. One exception: a
+  lone "E"/"Ee" after a yes/no question means "إي" (yes), which STT often writes that way.
   TTS fails → the reply text is kept and logged.
 - WhatsApp fails → the order stays confirmed; the agent reads the details aloud.
 - Guards check every reply before it is returned (so before TTS speaks it):
@@ -136,6 +141,7 @@ history can't lose the order.
   Both are logged with the rejected draft.
 
 **9. Which decisions are deterministic and which are the LLM's?**
+Anything that must be right every time is code; understanding and wording are the LLM's.
 
 | Code (same answer every time) | LLM |
 |---|---|
@@ -148,6 +154,8 @@ history can't lose the order.
 | Numbers and IDs for TTS | |
 
 **10. What would you improve before real customers?**
+Real data and integrations, real Saudi speech on phone audio, and speed. In detail:
+
 *Data and integrations*
 - **Validate the mock data with a real restaurant.** Fees, ETAs, zones and hours are my
   estimates, branch hours have no holidays, and allergens aren't in the data (today the agent
@@ -159,15 +167,17 @@ history can't lose the order.
 - **"Where's my order?" calls:** order status isn't supported yet.
 
 *Speech*
-- **Test with real Saudi speakers** on 8 kHz phone audio across dialects. So far the STT has
-  only heard synthetic audio, and it once heard "النرجس" as "المرجس".
+- **Test with real Saudi speakers** on 8 kHz phone audio across dialects. So far it has heard
+  one speaker (me): very short answers were misheard ("إي" → "E", "لا بس كذا" → Greek
+  letters), and "خلها استلام" became "خليها السلام" every time, though the agent still
+  understood from the rest of the sentence.
 - **Spoken national address codes and STT confidence.** Understand codes when callers say them
   and read them back letter by letter; ask again when the STT is unsure (today only empty
   text is caught).
 
 *Speed*
-- **Cut response time.** A voice turn takes about 5–12 s today (STT 1–3 s, agent 2–8 s,
-  TTS 1–4 s). I'd add streaming STT and TTS, fewer model round trips, and a faster model if
+- **Cut response time.** A voice turn takes about 6 s today in my real demo call (STT 0.9 s,
+  agent 3.2–3.7 s, TTS 2.0 s; the slowest turn 8.9 s). I'd add streaming STT and TTS, fewer model round trips, and a faster model if
   it proves reliable on the eval set.
 
 *Reliability and evaluation*
@@ -194,11 +204,18 @@ only after a successful send, and confirm only after a read-back.
 | First run, 1× each | 7/9 | Found: "anything else?" asked instead of a read-back; "بحولك" said without calling `request_human` |
 | After prompt fixes + transfer guard, 3× | 26/27 | Found: "أعدّل التوصيل" said without calling the tool |
 | After location rule + change-claim guard, 3× | 27/27 | The guard fired once and caught a real case |
+| Sun 13 Dec: baseline → two new prompt rules, 3× each | 27/27 → 27/27 | Look a dish up before asking options; lone "E" = "إي". Kept (no worse) |
 
 Later runs with stricter checks found two more issues: an out-of-zone check bug, and the
 agent offering pickup to a caller in Dammam (no branch there). Both are fixed; out_of_zone
 passed 3/3 after the fix. `gpt-6-luna` is faster (2.9 vs 4.2–4.6 s per turn) but passed
 21/27, so `gpt-6.2-sol` stays the default. All results are in `evals/results/`.
+
+**Real voice.** My 11-clip demo call (my own recordings, OpenAI STT/TTS) completed 3 out of 3
+times: read-back 94 SAR, switch to pickup at Olaya with the wings flagged unavailable, 56 SAR,
+order ID; about 6 s per turn. Line 08 shows recovery from an STT error: "خلها استلام" was
+heard as "خليها السلام", and the agent still switched to pickup. Details in
+[design/13-testing.md](design/13-testing.md).
 
 **Release rule.** A change is kept if it is no worse than a fresh baseline run with the same
 checks, both `--repeat 3` on the same model and settings. Not a fixed 27/27: the model
