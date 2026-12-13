@@ -45,12 +45,19 @@ uv run python -m agent.cli
 ```
 Commands inside: `/state` (full state), `/reset` (new call), `/quit`. Add `--quiet` to hide the tool log.
 
-**Voice** (one audio file per caller turn; a playable Arabic reply per turn):
+**Voice** (one audio file per caller turn; a playable Arabic reply per turn). Run the demo with
+the synthetic samples in the repo, or with your own recordings:
 ```bash
 uv run python -m voice.cli samples/caller/delivery_to_pickup
+uv run python -m voice.cli samples/real
 uv run python -m voice.cli my_turn.m4a --stt elevenlabs --tts openai
 ```
-The samples are synthetic (made with OpenAI TTS), so they show the pipeline, not real STT accuracy.
+- **Synthetic samples** (`samples/caller/delivery_to_pickup/`): made with OpenAI TTS, so they show
+  the pipeline, not real STT accuracy.
+- **Your own recordings**: put one clip per caller turn in a folder (e.g. `samples/real/`), named so
+  they sort in order (`01.m4a`, `02.m4a`, …); mp3, wav, m4a, ogg, webm, flac and mp4 work.
+  `samples/real/` is gitignored, so real voices are never committed. If you record outside opening
+  hours, set `MOCK_TIME=13:00` in `.env` so the branches are open.
 
 **Same replies with both TTS voices**, to compare them:
 ```bash

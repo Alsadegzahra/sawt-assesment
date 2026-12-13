@@ -227,3 +227,6 @@ logs/
 
 # Voice replies (generated audio)
 out/
+
+# My own recorded voice clips (real speech; never commit)
+samples/real/
