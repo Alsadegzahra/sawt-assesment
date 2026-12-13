@@ -42,22 +42,28 @@ flowchart TD
     I -->|complaint| CP[Log complaint → ticket ID<br/>WhatsApp ticket, offer human]
     SV -->|delivery| LOC[Area / short code / landmark<br/>→ branch, fee, ETA]
     SV -->|pickup| BR[Choose branch]
+    LOC -->|"① switch to pickup<br/>after giving an address"| BR
     LOC --> ORD[Add dishes<br/>required options asked]
     BR --> ORD
     ORD --> PR{Problems?<br/>unavailable, missing option,<br/>below minimum, branch closed}
     PR -->|yes| FIX[Fix with the caller] --> ORD
     PR -->|no| AE{Anything else?}
+    ORD -->|"② new location after adding dishes:<br/>branch, availability, fee, ETA recalculated"| LOC
     AE -->|new dish| ORD
     AE -->|that's all| NM[Pickup: ask name]
     NM --> RB[Read back: items, total,<br/>fee + ETA or branch]
-    RB -->|change| CH[Change / remove item,<br/>switch service or location] --> RB
+    RB -->|"③ change after hearing the total"| CH[Change / remove item,<br/>switch service or location]
+    CH -->|read back again| RB
     RB -->|new dish| ORD
     RB -->|yes| CF[Confirm → order ID once<br/>WhatsApp confirmation]
     RB -->|cancel| X[Cancelled]
-    ORD -. any time .-> H[Human requested<br/>→ handoff with summary]
+    ORD -. "⑤ human, any time" .-> H[Human requested<br/>→ handoff with summary]
+    ORD -. "⑤ complaint, any time" .-> CP
+    CP -->|wants a human| H
+    N4["④ Info given early, e.g. order + area in one sentence: saved at once,<br/>that question is skipped. Corrections at any step update the state<br/>and everything is recalculated."] -.- SV
 ```
 
-The diagram shows the usual path; the caller can jump anywhere. Nothing assumes a fixed
+①–⑤ mark the brief's five situations. The diagram shows the usual path; the caller can jump anywhere. Nothing assumes a fixed
 order: after every tool call the next step is recalculated from the state, so "switch to
 pickup" after the read-back simply means the next step is a new read-back.
 
