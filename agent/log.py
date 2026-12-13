@@ -9,6 +9,7 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
+from agent.display import rtl
 from restaurant.state import OrderState
 
 GREY, GREEN, RED, YELLOW, RESET = "\033[90m", "\033[32m", "\033[31m", "\033[33m", "\033[0m"
@@ -29,12 +30,12 @@ class CallLog:
         if self.quiet:
             return
         args_text = ", ".join(f"{k}={json.dumps(v, ensure_ascii=False)}" for k, v in args.items())
-        print(f"{GREY}  → {name}({args_text}){RESET}")
+        print(f"{GREY}  → {name}({rtl(args_text)}){RESET}")
         if result.get("ok"):
             version = result.get("summary", {}).get("version", "?")
             print(f"{GREEN}  ✓ v{version} · next: {result.get('next_needed')}{RESET}")
         else:
-            print(f"{RED}  ✗ {result.get('error')}{RESET}")
+            print(f"{RED}  ✗ {rtl(result.get('error'))}{RESET}")
 
     def agent(self, text: str, state: OrderState) -> None:
         self._save({"type": "agent", "text": text, "state": asdict(state)})
@@ -51,7 +52,7 @@ class CallLog:
         if not self.quiet:
             print(f"{YELLOW}  ⚑ guard: {message}{RESET}")
             if draft:
-                print(f"{YELLOW}    draft: {draft}{RESET}")
+                print(f"{YELLOW}    draft: {rtl(draft)}{RESET}")
 
     def voice(self, audio_file: str, stt: str, tts: str, transcript: str, spoken: str,
               stt_s: float, agent_s: float, tts_s: float) -> None:

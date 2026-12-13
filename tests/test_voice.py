@@ -148,3 +148,22 @@ def test_play_calls_afplay_and_waits(tmp_path):
     calls = []
     play(tmp_path / "01.m4a", run=lambda cmd, check: calls.append((cmd, check)))
     assert calls == [(["afplay", str(tmp_path / "01.m4a")], False)]
+
+
+def test_arabic_display_fix_is_off_unless_needed(monkeypatch):
+    from agent.display import rtl
+    monkeypatch.setenv("TERM_PROGRAM", "Apple_Terminal")
+    monkeypatch.delenv("ARABIC_DISPLAY", raising=False)
+    assert rtl("المطعم: هلا") == "المطعم: هلا"  # terminal handles Arabic itself
+    monkeypatch.setenv("ARABIC_DISPLAY", "fix")
+    shown = rtl("المطعم: هلا")
+    assert shown != "المطعم: هلا" and "هلا" not in shown  # reshaped (joined forms) and reordered
+
+
+def test_arabic_display_fix_is_on_in_vscode(monkeypatch):
+    from agent.display import fix_enabled
+    monkeypatch.delenv("ARABIC_DISPLAY", raising=False)
+    monkeypatch.setenv("TERM_PROGRAM", "vscode")
+    assert fix_enabled()
+    monkeypatch.setenv("ARABIC_DISPLAY", "off")
+    assert not fix_enabled()

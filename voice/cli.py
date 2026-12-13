@@ -25,6 +25,7 @@ from openai import OpenAI
 
 from agent.cli import GREETING, new_call
 from agent.config import load_settings
+from agent.display import rtl
 from agent.prompt import render_state_block
 from restaurant.menu import load_menu
 from restaurant.tools import handoff_summary
@@ -104,20 +105,20 @@ def main() -> None:
             play(path)
         sent_before = len(agent.tools.outbox.messages)
         result = call.handle(path)
-        print(f"المتصل (STT): {result.transcript or '(nothing heard)'}")
-        print(f"المطعم: {result.reply}")
+        print(rtl(f"المتصل (STT): {result.transcript or '(nothing heard)'}"))
+        print(rtl(f"المطعم: {result.reply}"))
         if result.spoken != result.reply:
-            print(f"{GREY}  spoken: {result.spoken}{RESET}")
+            print(f"{GREY}  spoken: {rtl(result.spoken)}{RESET}")
         reply_path = out_dir / f"{number:02d}-reply.mp3"
         print(f"  🔊 {save(result.audio, reply_path)}")
         if args.play and result.audio is not None:
             play(reply_path)
         for message in agent.tools.outbox.messages[sent_before:]:
             print(f"{CYAN}  [WhatsApp → {message['to']} · {message['event']}] "
-                  f"{message['text'].replace(chr(10), ' | ')}{RESET}")
-        print(GREY + "  " + render_state_block(agent.tools).replace("\n", "\n  ") + RESET)
+                  f"{rtl(message['text'].replace(chr(10), ' | '))}{RESET}")
+        print(GREY + "  " + rtl(render_state_block(agent.tools)).replace("\n", "\n  ") + RESET)
         if agent.tools.state.handoff_requested:
-            print(f"\n[Transferred to a human. Summary:]\n{handoff_summary(agent.tools)}")
+            print(f"\n[Transferred to a human. Summary:]\n{rtl(handoff_summary(agent.tools))}")
             break
 
     agent.log.end(agent.tools.state)

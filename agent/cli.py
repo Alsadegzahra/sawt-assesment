@@ -17,6 +17,7 @@ from pathlib import Path
 from openai import OpenAI
 
 from agent.config import Settings, load_settings
+from agent.display import rtl
 from agent.hybrid import HybridAgent
 from agent.log import CallLog
 from restaurant.clock import fixed_clock, real_clock
@@ -40,7 +41,7 @@ def new_call(menu, zd, client, settings: Settings, quiet: bool) -> HybridAgent:
     time_text = f"{settings.mock_time} (MOCK_TIME)" if settings.mock_time else "Riyadh now"
     print(f"\n--- new call · model {settings.llm_model} (reasoning {settings.llm_reasoning_effort})"
           f" · clock {time_text} · log {path.relative_to(LOG_DIR.parent)} ---")
-    print(f"المطعم: {GREETING}")
+    print(rtl(f"المطعم: {GREETING}"))
     return agent
 
 
@@ -74,11 +75,11 @@ def main() -> None:
             agent = new_call(menu, zd, client, settings, quiet)
             continue
         sent_before = len(agent.tools.outbox.messages)
-        print(f"المطعم: {agent.turn(text)}")
+        print(rtl(f"المطعم: {agent.turn(text)}"))
         for message in agent.tools.outbox.messages[sent_before:]:
-            print(f"\n[WhatsApp → {message['to']} · {message['event']}]\n{message['text']}\n")
+            print(f"\n[WhatsApp → {message['to']} · {message['event']}]\n{rtl(message['text'])}\n")
         if agent.tools.state.handoff_requested:
-            print(f"\n[Transferred to a human. Summary:]\n{handoff_summary(agent.tools)}")
+            print(f"\n[Transferred to a human. Summary:]\n{rtl(handoff_summary(agent.tools))}")
             agent.log.end(agent.tools.state)
             agent = new_call(menu, zd, client, settings, quiet)
 
