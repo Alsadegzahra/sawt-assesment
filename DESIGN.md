@@ -153,7 +153,10 @@ history can't lose the order.
   estimates, branch hours have no holidays, and allergens aren't in the data (today the agent
   says so and offers a human).
 - **Real integrations:** telephony, WhatsApp Business API, National Address lookup, order IDs
-  from the restaurant's database, payment, and a real handoff to staff.
+  from the restaurant's database, and a real handoff to staff.
+- **Send confirmed orders to the kitchen or POS;** today they stay in the call's state and log.
+- **Payment:** send a payment link over WhatsApp; never read card numbers on a call.
+- **"Where's my order?" calls:** order status isn't supported yet.
 
 *Speech*
 - **Test with real Saudi speakers** on 8 kHz phone audio across dialects. So far the STT has
