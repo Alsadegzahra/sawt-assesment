@@ -79,6 +79,11 @@ Same LLM (OpenAI) in both; compare voice layers only. Include national address c
   - Line 08 was heard as: "تدري، اكشري غيرت رايي، خليها **استلام** من فرع العليا" / "تدري؟ عكشري غيرت رايي، خليها **سلام** من فرع العليا" / "تدري؟ اكشري غيرت رايي، خليها **السلام** من فرع العليا". Arabic script every time; "actually" became "اكشري"/"عكشري". "استلام" was heard correctly once (first time in any run) and as سلام/السلام twice; the agent switched to pickup in all three.
   - This fits the earlier finding: the English word mid-sentence didn't trigger the wrong script. The demo call has now completed 6 of 7 runs since the two prompt rules (6 of 8 counting the very first run, with the old clips and prompt).
   - Timing: 7.5, 6.6 and 6.3 s per turn on average (slowest turn 10.0 s).
+- Sun 13 Dec, TTS loanwords (OpenAI `gpt-4o-mini-tts`, voice sage): listening to the demo, "برجر" came out once with an American accent and once as "borjer". Test: each borrowed word the agent says in the demo (برجر, بريوش, كلاسيك, دبل, واتساب) in a carrier sentence ("تمام، ضفت لك … وحدة."), generated 4 times, transcribed with no language hint (clips in `out/loanwords/`).
+  - برجر: once heard as "برجير" (the "borjer" sound). Respelled "برقر": heard as "برجر" 3/4 and "برغر" 1/4, the Saudi hard g, no "borjer".
+  - بريوش, كلاسيك, دبل, واتساب: at most one odd transcription in 4 each ("برييوشة", "دبدب", one garbled واتساب; "كلاسك" is just a spelling of the same sound). The carrier word "تمام" itself was misheard 3 times in 24, so these look like STT noise, not TTS mistakes. Not respelled.
+  - "meal" is never said by the agent (it says "وجبة"), so it wasn't tested.
+  - Fix: `LOANWORDS = {"برجر": "برقر"}` in `voice/pronounce.py`, applied only to the text sent to TTS. Limitation: a round trip through STT can't hear an accent; my ears are the real check.
 
 ## My notes
 

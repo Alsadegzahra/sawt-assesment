@@ -83,3 +83,8 @@ def test_minutes_agree_with_feminine_noun(said, spoken):
 def test_prices_stay_masculine_next_to_minutes():
     spoken = prepare_for_tts("المجموع ١٥ ريال، وجاهز بعد ١٥ دقيقة")
     assert spoken == "المجموع خمسة عشر ريال، وجاهز بعد خمس عشرة دقيقة"
+
+
+def test_burger_is_respelled_the_saudi_way_for_tts():
+    assert prepare_for_tts("وجبة برجر لحم دبل") == "وجبة برقر لحم دبل"
+    assert prepare_for_tts("شلت البرجر") == "شلت البرقر"

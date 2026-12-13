@@ -34,6 +34,11 @@ LETTERS = {"A": "إيه", "B": "بي", "C": "سي", "D": "دي", "E": "إي", "F
            "O": "أو", "P": "بي", "Q": "كيو", "R": "آر", "S": "إس", "T": "تي", "U": "يو",
            "V": "في", "W": "دبليو", "X": "إكس", "Y": "واي", "Z": "زد"}
 
+# Borrowed menu words respelled so TTS says them the Saudi way (TTS text only; the agent's
+# reply, the log's reply text and the menu are unchanged). "برجر" was said once with an
+# American accent and once as "borjer"; "برقر" gives the Saudi hard g.
+LOANWORDS = {"برجر": "برقر"}
+
 GROUP_SIZE = 3
 LONG_NUMBER = re.compile(r"\d{5,}")
 TIME = re.compile(r"\b(\d{1,2}):(\d{2})\b")
@@ -105,4 +110,6 @@ def prepare_for_tts(text: str, ids: tuple[str, ...] = ()) -> str:
     text = MINUTES.sub(lambda m: number_words(int(m.group()), feminine=True), text)
     text = NUMBER.sub(lambda m: number_words(int(m.group())), text)
     text = text.replace("×", " ").replace("SAR", "ريال")
+    for word, spoken in LOANWORDS.items():
+        text = text.replace(word, spoken)  # also inside "البرجر", "وبرجر"
     return re.sub(r"[ \t]+", " ", text).strip()
