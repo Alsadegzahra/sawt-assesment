@@ -39,6 +39,8 @@ flowchart LR
 6. **Small rollout:** v13 handles **10% of real calls until 200 calls** have used it. v12 handles the rest.
 7. **Release or undo:** if v13's live numbers are no worse than v12's, it goes to all calls. If they are worse, it is undone automatically, and anyone can undo it manually in one click at any time.
 
+**Who approves what:** the restaurant approves the offer's wording (what the agent says about its add-on); Sawt's team approves the release (tests, rollout and undo).
+
 ## 2. Versions, test conversations and expected results
 
 - **A version is everything that shapes the agent's behaviour:** the prompt, the tool settings, the model and its settings. Versions are numbered and never edited in place, so any version can be restored exactly.
@@ -47,6 +49,7 @@ flowchart LR
   - **Hard gates (block release on even one failure):** wrong order, wrong price or total, confirming without a read-back, claiming a change that didn't happen.
   - **Judgement checks (a person decides):** wording, tone in Saudi Arabic, speed.
 - **The baseline rule:** a change is judged against a **fresh run of the live version with the same tests**, not against a perfect score. I learned this while building: the unchanged agent itself scored 26/27 on one run, so "must be 27/27" would have blocked a good change for a failure that wasn't caused by it.
+- **How the change itself should be built:** not with the prompt alone. A state flag (e.g. `addon_offered`) records that the add-on was offered and whether it was declined, and code stops it being offered again. The prompt only decides how to phrase the offer. I learned this from my own guards (see the evidence below): a prompt rule alone didn't stop the agent claiming a change it hadn't made; a code check did.
 
 ## 3. How it shows what improved and what got worse
 
@@ -92,6 +95,8 @@ The main screen compares the two versions, one row per test conversation:
 - Time from request to release
 - Time to undo a bad release
 - How often the team trusts the result without re-testing by hand
+
+**Is the change good, not just safe?** During the rollout, compare v13 with v12 on: add-on acceptance rate (does the offer earn anything?), call length, hang-ups and complaints. A safe change that makes calls longer or annoys callers isn't worth releasing.
 
 ## Evidence from building this agent
 
